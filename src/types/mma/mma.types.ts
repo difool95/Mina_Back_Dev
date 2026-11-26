@@ -1,6 +1,7 @@
 import type { FingertipsTool } from '../fingertips.types.js'
 
 import type { audioScan, videoScan } from '../../lib/animateStep1/animateReferenceScanLib.js'
+import type { visionOutput } from '../../lib/animateStep2/animateVisionLib.js'
 import type { PickedBrandMemoryPictures } from '../brandMemory.types.js'
 
 /** Where the output is meant to go, read off the ratio the user picked in the studio. */
@@ -635,6 +636,16 @@ export interface MmaSpend {
     | null
 }
 
+/** Every paid call an Animate made so far, filled in as its steps run: what its `mg_cost_data` will be priced from. */
+export interface AnimateSpend {
+  /** Step 1's Gemini reads of the video and the audio. */
+  gemini: { model: string; usage: GeminiUsage }[]
+  /** Step 1's Scribe transcript, billed by the audio's length. */
+  scribe: { model: string; seconds: number }[]
+  /** Step 2's Vision. */
+  claude: ClaudeUsage[]
+}
+
 /** Today's dollar rate and last month's volume, refreshed by the cost-rates job. */
 export interface CostRates {
   usdPerGbp: number
@@ -738,5 +749,48 @@ export interface ReferenceScanPayload {
   }
   /** The tokens of each Gemini read, for `mg_cost_data`. Scribe is billed by the audio's length. */
   usage: { video: GeminiUsage | null; audio_read: GeminiUsage | null }
+  timing: StepTiming
+}
+
+/** Claude's answer in Animate's step 2, before code checks it: a value off its list or missing reads unknown. */
+export interface AnimateVisionAnswer {
+  production_profile: {
+    visual_register: string
+    format: string
+    capture_device: string
+    subjects: string[]
+    physical_realism: string
+    safety_scope: Record<'real_person' | 'visible_face' | 'body_part_without_face' | 'sensitive_context', string>
+    human_safety_scope: string[]
+    audio_nature: string
+    camera_plan: { shot_structure: string; movement: string }
+    confidence: number
+    rationale: string
+  }
+  assets: { asset_id: string; semantic_type: string; name: string; description: string; has_person: boolean; has_face: boolean }[]
+  frame_decision: {
+    morph: boolean
+    first_frame_index: number | null
+    end_frame_index: number | null
+    final_state_index: number | null
+    matches_opening_state: boolean
+    depicts_brief_result: boolean | null
+    rationale: string
+  }
+  frame_comparisons: { frame_index: number; similar_layout: boolean; confidence: number; reason: string }[]
+  audio_decision: { kind: string; use_audio: boolean; brief_quote: string; mix: string | null; decided_by: string; rationale: string } | null
+}
+
+/** `mg_payload` of Animate's step 2 (`mina_animate_vision`). */
+export interface AnimateVisionPayload {
+  error: string | null
+  input: { brief: string; images: string[]; video_url: string | null; audio_url: string | null }
+  /** What was sent to Claude besides the system prompt, and how it was routed; null when Claude was not asked. */
+  request: Record<string, unknown> | null
+  /** Claude's answer as it came back. */
+  raw: string | null
+  usage: ClaudeUsage | null
+  provider: ClaudeProvider | null
+  output: ReturnType<typeof visionOutput> | null
   timing: StepTiming
 }

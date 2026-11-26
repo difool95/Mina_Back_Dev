@@ -1,12 +1,13 @@
 import { randomUUID } from 'node:crypto'
 
-import { STILL_GENERATION_COSTS, STILL_RENDERERS } from '../../lib/constants.js'
+import { ANIMATE_READER, SCRIBE, STILL_GENERATION_COSTS, STILL_RENDERERS } from '../../lib/constants.js'
 import { canBeBrandMemory } from '../../lib/brandMemory/brandMemoryLib.js'
 import { animateCost, costData } from '../../lib/mmaCost/mmaCostLib.js'
 import { plainImage } from '../../lib/mmaStep1/mmaCreateAssetsLib.js'
 import { stillMmaVars } from '../../lib/mmaVars/mmaVarsLib.js'
 import type {
   AnimateGenerationRequest,
+  AnimateSpend,
   GenerationOpening,
   MmaSpend,
   MmaStatus,
@@ -20,6 +21,7 @@ import { costRates } from './mmaCostRates.service.js'
 import { logMmaError } from './mmaErrorLogger.service.js'
 import { writeSeo } from './mmaSeo.service.js'
 import { runReferenceScan } from './animateStep1/animateReferenceScan.service.js'
+import { runAnimateVision } from './animateStep2/animateVision.service.js'
 import { runCreateAssetIntelligence } from './mmaStep1/mmaCreateAssets.service.js'
 import { runKnowledgeFiles } from './mmaStep2/mmaKnowledgeFiles.service.js'
 import { runStillPrompter } from './mmaStep3/mmaStillPrompter.service.js'
@@ -365,24 +367,43 @@ export async function startStillGeneration(
 
 /**
  * The MMA steps of an Animate, each fed by the one before, as `runStillPipeline`
- * does for a still. A step is numbered only when it runs. Only step 1 is written yet.
+ * does for a still. A step is numbered only when it runs. Steps 1 and 2 are written yet.
  */
 async function runAnimatePipeline(
   passId: string,
   generationId: string,
   _videoSessionId: string,
   request: AnimateGenerationRequest,
+  cost: number,
+  spend: AnimateSpend,
 ) {
+  const fail = (code: string, message: string | null) =>
+    failGeneration(passId, generationId, cost, code, message ?? '', {})
+
   // Only the first video and the first audio are read.
   const [video] = request.videos
   const [audio] = request.audios
+  let stepNo = 0
 
+  await markStatus(generationId, 'scanning')
+
+  // A failed read is in the payload's errors, never a stop: the steps after it decide without it.
+  let scan = null
   if (video || audio) {
-    await markStatus(generationId, 'scanning')
-    // A failed read is in the payload's errors, never a stop: the steps after it decide without it.
-    const scan = await runReferenceScan(video, audio)
-    await insertStep(passId, generationId, 1, 'reference_scan', scan)
+    const scanned = await runReferenceScan(video, audio)
+    await insertStep(passId, generationId, ++stepNo, 'reference_scan', scanned)
+    scan = scanned.output
+
+    for (const usage of [scanned.usage.video, scanned.usage.audio_read]) {
+      if (usage) spend.gemini.push({ model: ANIMATE_READER.model, usage })
+    }
+    if (audio && scan.audio?.transcript != null) spend.scribe.push({ model: SCRIBE.model, seconds: audio.seconds })
   }
+
+  const vision = await runAnimateVision(request.brief, request.images, video, audio, scan)
+  if (vision.usage) spend.claude.push(vision.usage)
+  await insertStep(passId, generationId, ++stepNo, 'mina_animate_vision', vision)
+  if (!vision.output) return fail('mina_animate_vision_failed', vision.error)
 }
 
 /**
@@ -404,7 +425,9 @@ export async function startAnimateGeneration(
   })
 
   // Started without waiting, like a still's: anything thrown is logged, the matcha refunded and the generation marked failed.
-  runAnimatePipeline(passId, generationId, sessionId, request)
+  // Every paid call is added to `spend` as it returns, for the generation's `mg_cost_data`.
+  const spend: AnimateSpend = { gemini: [], scribe: [], claude: [] }
+  runAnimatePipeline(passId, generationId, sessionId, request, cost, spend)
     .catch((error) => {
       logMmaError(error)
       return failGeneration(passId, generationId, cost, 'mma_pipeline_failed', (error as Error).message, {})

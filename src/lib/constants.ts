@@ -78,6 +78,22 @@ export const ANIMATE_READER = {
 /** ElevenLabs Scribe, which writes the exact words of Animate's audio with a timing for each one. */
 export const SCRIBE = { model: 'scribe_v2' } as const
 
+/**
+ * Animate's step 2 (`mina_animate_vision`): Claude reads the brief, every image and step 1's reads once,
+ * without thinking.
+ * The brief is cut at `briefMaxChars`, the audio's transcript at `transcriptExcerptChars`, and the
+ * camera evidence of the video stops after `cameraEvidenceScenes` scenes.
+ */
+export const ANIMATE_VISION = {
+  key: 'animate_vision',
+  model: 'claude-sonnet-5',
+  effort: 'low',
+  maxTokens: 3500,
+  briefMaxChars: 8000,
+  transcriptExcerptChars: 400,
+  cameraEvidenceScenes: 12,
+} as const
+
 /** How often, and how many times, an upload to the Gemini Files API is checked until Gemini has processed it. */
 export const GEMINI_FILE_POLL = { everyMs: 2000, maxChecks: 90 } as const
 
@@ -180,6 +196,21 @@ export const GPT_IMAGE_PRICES: Record<string, { textInput: number; imageInput: n
 export const GEMINI_IMAGE_PRICES: Record<string, { input: number; textOutput: number; imageOutput: number }> = {
   'gemini-3-pro-image-preview': { input: 2, textOutput: 12, imageOutput: 120 },
 }
+
+/**
+ * Gemini's text answers (Animate's video and audio reads). Thinking bills as output. Checked on 2026-11-26:
+ * these are 3.7 Flash's introductory rates, which double on 2027-01-01 to 1.50 in / 7.50 out.
+ * No separate audio or video input rate was found, so both are billed as input.
+ */
+export const GEMINI_TEXT_PRICES: Record<string, { input: number; output: number }> = {
+  'gemini-3.7-flash': { input: 0.75, output: 3.75 },
+}
+
+/** ElevenLabs Scribe, in USD per hour of audio (batch transcription). Checked on 2026-11-26. */
+export const SCRIBE_PRICES: Record<string, { perHour: number }> = {
+  scribe_v2: { perHour: 0.22 },
+}
+
 
 /** What `mg_cost_data` is computed with, besides the per-token prices. */
 export const MMA_COSTS = {

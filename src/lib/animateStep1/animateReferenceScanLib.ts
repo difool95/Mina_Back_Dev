@@ -138,36 +138,14 @@ export const audioReaderPrompt = (totalDuration: number) => `Listen to this audi
 }`
 
 /**
- * A scene as step 1 writes it. Like the old system's payloads, the camera, its timeline, the energy, the
- * setting and who is on screen are folded into the description (`| camera: …`), their own fields left empty;
- * the transition, which those payloads do not show, is folded in the same way unless it is `none`.
+ * A scene as step 1 writes it: every field as Gemini returned it, kept apart so later steps can read the
+ * camera, timeline, energy and setting on their own, plus its `duration_sec`. A `none` speaker is left empty.
  */
-function scanScene(scene: VideoReaderAnswer['scenes'][number]) {
-  const notes = [
-    ['camera', scene.camera],
-    ['camera timeline', scene.camera_timeline],
-    ['energy', scene.energy],
-    ['setting', scene.setting],
-    ['on screen', scene.on_screen.join(', ')],
-    ['transition in', scene.transition_in === 'none' ? '' : scene.transition_in],
-  ]
-    .filter(([, value]) => value)
-    .map(([label, value]) => ` | ${label}: ${value}`)
-
-  return {
-    audio: scene.audio,
-    camera: '',
-    energy: '',
-    end_sec: scene.end_sec,
-    setting: '',
-    speaker: scene.speaker === 'none' ? '' : scene.speaker,
-    shot_key: scene.shot_key,
-    on_screen: scene.on_screen,
-    start_sec: scene.start_sec,
-    description: scene.description + notes.join(''),
-    duration_sec: Math.round((scene.end_sec - scene.start_sec) * 100) / 100,
-  }
-}
+const scanScene = (scene: VideoReaderAnswer['scenes'][number]) => ({
+  ...scene,
+  speaker: scene.speaker === 'none' ? '' : scene.speaker,
+  duration_sec: Math.round((scene.end_sec - scene.start_sec) * 100) / 100,
+})
 
 /** `output.video`: Gemini's video read in the `mina.animate.video_reader.v1` shape the old system wrote. */
 export function videoScan(answer: VideoReaderAnswer, model: string) {
