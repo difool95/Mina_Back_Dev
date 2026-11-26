@@ -8,9 +8,9 @@ type VideoRead = ReferenceScanPayload['output']['video']
 type AudioRead = ReferenceScanPayload['output']['audio']
 
 /**
- * Mina Animate Vision's instructions. The old system's text, with section 2's opening rewritten in plain
- * English, `phone` in the capture_device list (the only value the code keeps), and section 5 (the audio
- * decision) added.
+ * Mina Animate Vision's instructions. The old system's text, with `phone` in the capture_device list (the only
+ * value the code keeps) and section 5 (the audio decision) added. Section 2's opening, OPENER INTENT,
+ * SCRIPT-START DISCIPLINE and NAME FRAMES BY ASSET ID come from the 2026-09 version of the old prompt.
  */
 export const ANIMATE_VISION_PROMPT = `You are Mina Animate Vision, the single visual decision layer shared by
 Director, Quicks and all animate lanes. Read the brief and every numbered image once.
@@ -24,12 +24,31 @@ remaining a product; an actual creator/model reference is a person.
 Set has_person=true when ANY visible portion of a real human appears; a face or
 full body is not required. Set has_face=true only when an actual face is visible.
 2. FRAME ROLES
-Default every frame to reference. Choose at most one first_frame, and only when
-the brief clearly wants that image to open the video. Choose at most one
-end_frame, and only for an intended two-image morph.
+Recommend at most one literal first_frame and, only for an intentional two-image
+morph, one end_frame. Reference is the default.
 A product packshot, logo, Memory identity, isolated headshot or style board is normally a reference, not the opening scene. If the brief explicitly says to start/open/begin with the
 user's image, recommend that non-Memory upload. A morph requires exactly two
 coherent states of the same subject and transformation intent.
+OPENER INTENT (report the user's words, not your preference): read the brief
+for an explicit command about opening on an uploaded image and return
+opener_intent accordingly. "start with my image" / "open on my photo" →
+"wants_uploaded_opener". "dont use my image as first frame" / "never open on
+my picture" / "my image is just a reference, don't start on it" — ANY negated
+or forbidding phrasing, in any language, however misspelled →
+"forbids_uploaded_opener". No explicit command either way → "unspecified".
+This is the user's law and downstream code enforces it deterministically:
+a forbid means NO upload may open the video even if one matches the opening
+beat perfectly, and a want means the named upload opens it. Read meaning, not
+keywords — people phrase this in infinite ways.
+SCRIPT-START DISCIPLINE (ABSOLUTE): a literal first_frame makes every scripted
+beat BEFORE that image's moment impossible — the film physically opens there.
+Nominate first_frame ONLY when the brief's FIRST scripted beat IS the moment
+the image depicts. When the brief scripts ANY earlier action — preparation,
+an earlier location, an arrival that leads INTO the image's moment — return
+first_frame_index null even if one upload matches a beat perfectly: that
+image is a scene reference for its own beat, and the opening belongs to the
+script. When in doubt, null — a wrongly locked opening amputates the story;
+a null costs nothing.
 Gemini's SOURCE OPENING report is authoritative. If it says the video starts
 mid-transition, a settled image showing where the entrance ends is a reference,
 not the first frame. first_frame is valid only when it depicts the real opening
@@ -144,10 +163,14 @@ Return strict JSON:
   "frame_decision": {
     "morph": false,
     "first_frame_index": 0,
+    "first_frame_asset_id": "asset_4",
     "end_frame_index": null,
+    "end_frame_asset_id": null,
     "final_state_index": null,
+    "final_state_asset_id": null,
     "matches_opening_state": true,
     "depicts_brief_result": null,
+    "opener_intent": "wants_uploaded_opener|forbids_uploaded_opener|unspecified",
     "rationale": "short plain explanation"
   },
   "frame_comparisons": [
@@ -169,7 +192,12 @@ Return strict JSON:
 }
 Use null first/end indexes when no uploaded frame should literally open/end the
 video. Return one asset result per supplied asset and one comparison per frame
-only when a VIDEO OPENING FRAME is present.`
+only when a VIDEO OPENING FRAME is present.
+NAME FRAMES BY ASSET ID. Every frame_decision pick must fill BOTH fields: the
+*_asset_id with the exact ASSET id printed on that image's label (for example
+"asset_4") and the *_index with that image's FRAME INDEX label. These are TWO
+DIFFERENT numbering systems — asset_4 is NOT frame index 4 and is often frame
+index 0. When they would disagree, the asset id is the one that counts.`
 
 /** The source video's first frame, cut by Cloudflare from the R2 file: no ffmpeg needed. */
 export const videoFirstFrame = (publicBaseUrl: string, url: string) =>
@@ -404,7 +432,8 @@ function audioDecision(answer: AnimateVisionAnswer['audio_decision'] | undefined
  * (no image, no video, no audio), and every verdict then takes its default.
  * - The manifest keeps Claude's reading of each asset; the video's person comes from step 1's read, and
  *   needs the asset library unless that read definitely saw nobody. An image needs it when it shows a person.
- * - A frame index that is not one of the frames becomes null.
+ * - Each frame pick is read from the asset id Claude names, else its frame index; one that is not a
+ *   frame becomes null. A brief that forbids opening on an upload leaves no first frame.
  * - Comparisons are only kept when an opening frame was shown.
  */
 export function visionOutput(
@@ -418,6 +447,10 @@ export function visionOutput(
   const frameIndex = (value: unknown) =>
     Number.isInteger(value) && (value as number) >= 0 && (value as number) < frameCount ? (value as number) : null
   const frames = answer?.frame_decision
+  // The asset id Claude names wins over its frame index: the two numberings are easy to mix up.
+  const frameOf = (assetId: unknown, index: unknown) =>
+    manifest.find((item) => item.asset_id === assetId)?.frame_index ?? frameIndex(index)
+  const openerIntent = oneOf(frames?.opener_intent, ['wants_uploaded_opener', 'forbids_uploaded_opener'], 'unspecified')
 
   return {
     model: answer ? ANIMATE_VISION.model : null,
@@ -443,11 +476,14 @@ export function visionOutput(
     }),
     frame_decision: {
       morph: frames?.morph === true,
-      first_frame_index: frameIndex(frames?.first_frame_index),
-      end_frame_index: frameIndex(frames?.end_frame_index),
-      final_state_index: frameIndex(frames?.final_state_index),
+      // A brief that forbids opening on an upload is the user's law: no first frame, whatever Claude picked.
+      first_frame_index:
+        openerIntent === 'forbids_uploaded_opener' ? null : frameOf(frames?.first_frame_asset_id, frames?.first_frame_index),
+      end_frame_index: frameOf(frames?.end_frame_asset_id, frames?.end_frame_index),
+      final_state_index: frameOf(frames?.final_state_asset_id, frames?.final_state_index),
       matches_opening_state: frames?.matches_opening_state ?? null,
       depicts_brief_result: frames?.depicts_brief_result ?? null,
+      opener_intent: openerIntent,
       rationale: frames?.rationale ?? '',
     },
     frame_comparisons: openingFrame

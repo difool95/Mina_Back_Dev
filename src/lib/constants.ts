@@ -88,7 +88,8 @@ export const ANIMATE_VISION = {
   key: 'animate_vision',
   model: 'claude-sonnet-5',
   effort: 'low',
-  maxTokens: 3500,
+  // The old call's limit: one run with 5 frames already answered in about 3,000 tokens.
+  maxTokens: 12000,
   briefMaxChars: 8000,
   transcriptExcerptChars: 400,
   cameraEvidenceScenes: 12,

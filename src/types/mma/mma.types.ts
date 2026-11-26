@@ -771,10 +771,14 @@ export interface AnimateVisionAnswer {
   frame_decision: {
     morph: boolean
     first_frame_index: number | null
+    first_frame_asset_id: string | null
     end_frame_index: number | null
+    end_frame_asset_id: string | null
     final_state_index: number | null
+    final_state_asset_id: string | null
     matches_opening_state: boolean
     depicts_brief_result: boolean | null
+    opener_intent: string
     rationale: string
   }
   frame_comparisons: { frame_index: number; similar_layout: boolean; confidence: number; reason: string }[]
