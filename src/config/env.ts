@@ -16,6 +16,7 @@ export const env = z
     SHOPIFY_API_VERSION: z.string().min(1),
     ANTHROPIC_API_KEY: z.string().min(1),
     GEMINI_API_KEY: z.string().min(1),
+    ELEVENLABS_API_KEY: z.string().min(1),
     OPENAI_API_KEY: z.string().min(1),
     REPLICATE_API_TOKEN: z.string().min(1),
     BRIAKEY: z.string().min(1),

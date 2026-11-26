@@ -63,6 +63,24 @@ export const STILL_PROMPTER = {
   effort: 'high',
 } as const
 
+/**
+ * Animate's step 1 (`reference_scan`): Gemini reads the first video and the first audio,
+ * each on its own call. The video is sampled at 5 frames a second in high resolution,
+ * and is tried up to 3 times, 180 s each; the audio read is tried once.
+ */
+export const ANIMATE_READER = {
+  model: 'gemini-3.7-flash',
+  videoFps: 5,
+  videoAttempts: 3,
+  timeoutMs: 180_000,
+} as const
+
+/** ElevenLabs Scribe, which writes the exact words of Animate's audio with a timing for each one. */
+export const SCRIBE = { model: 'scribe_v2' } as const
+
+/** How often, and how many times, an upload to the Gemini Files API is checked until Gemini has processed it. */
+export const GEMINI_FILE_POLL = { everyMs: 2000, maxChecks: 90 } as const
+
 /** MMA step 4 on the Niche lane: NanoBanana Pro, rendering in 4K. */
 export const NANOBANANA = {
   model: 'gemini-3-pro-image-preview',

@@ -1,5 +1,6 @@
 import type { FingertipsTool } from '../fingertips.types.js'
 
+import type { audioScan, videoScan } from '../../lib/animateStep1/animateReferenceScanLib.js'
 import type { PickedBrandMemoryPictures } from '../brandMemory.types.js'
 
 /** Where the output is meant to go, read off the ratio the user picked in the studio. */
@@ -675,4 +676,67 @@ export interface MmaCostData {
   est_generations_per_month: number
   matcha_unit_price_bulk_usd: number
   profit_after_fixed_bulk_usd: number
+}
+
+/**
+ * Gemini's answer to the video read prompt (Appendix A), typed only where step 1 reads it:
+ * the rest goes into the row as Gemini wrote it.
+ */
+export interface VideoReaderAnswer {
+  has_visible_real_person: boolean
+  characters: unknown[]
+  scenes: {
+    start_sec: number
+    end_sec: number
+    description: string
+    camera: string
+    camera_timeline: string
+    transition_in: string
+    energy: string
+    setting: string
+    on_screen: string[]
+    speaker: string
+    shot_key: string
+    audio: string
+  }[]
+  transcript: { full_text: string; scene_texts: string[]; dialogue: unknown[] }
+  language: string
+  category: string
+  audio_nature: string
+  single_setup: boolean
+  opening: unknown
+  on_screen_text: unknown[]
+}
+
+/** Gemini's answer to the audio read prompt (Appendix B). */
+export interface AudioReaderAnswer {
+  audio_nature: string
+  speech_share: number
+  language: string
+  speaker: { gender: string; age_range: string } | null
+  music: { tempo_bpm: number; mood: string; key_moments: { sec: number; what: string }[] } | null
+  summary: string
+}
+
+/** ElevenLabs Scribe's answer, with the fields step 1 reads. */
+export interface ScribeTranscript {
+  language_code: string
+  text: string
+  words: { text: string; start: number; end: number; type: string }[]
+}
+
+/** `mg_payload` of Animate's step 1 (`reference_scan`). */
+export interface ReferenceScanPayload {
+  /** Every failed read's message, joined; the run goes on without it. */
+  error: string | null
+  input: { video: TimedUpload | null; audio: TimedUpload | null }
+  output: {
+    video: ReturnType<typeof videoScan> | null
+    audio: ReturnType<typeof audioScan> | null
+    /** Why each read failed, or null when it worked or did not run. */
+    errors: Record<'video' | 'audio_read' | 'transcript', string | null>
+  }
+  /** The tokens of each Gemini read, for `mg_cost_data`. Scribe is billed by the audio's length. */
+  usage: { video: GeminiUsage | null; audio_read: GeminiUsage | null }
+  timing: StepTiming
 }

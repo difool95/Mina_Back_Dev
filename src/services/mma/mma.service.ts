@@ -19,6 +19,7 @@ import { recordTransaction, refundMmaCharge } from '../../services/credits.servi
 import { costRates } from './mmaCostRates.service.js'
 import { logMmaError } from './mmaErrorLogger.service.js'
 import { writeSeo } from './mmaSeo.service.js'
+import { runReferenceScan } from './animateStep1/animateReferenceScan.service.js'
 import { runCreateAssetIntelligence } from './mmaStep1/mmaCreateAssets.service.js'
 import { runKnowledgeFiles } from './mmaStep2/mmaKnowledgeFiles.service.js'
 import { runStillPrompter } from './mmaStep3/mmaStillPrompter.service.js'
@@ -364,14 +365,25 @@ export async function startStillGeneration(
 
 /**
  * The MMA steps of an Animate, each fed by the one before, as `runStillPipeline`
- * does for a still. None is written yet: the generation stays as it was opened.
+ * does for a still. A step is numbered only when it runs. Only step 1 is written yet.
  */
 async function runAnimatePipeline(
-  _passId: string,
-  _generationId: string,
+  passId: string,
+  generationId: string,
   _videoSessionId: string,
-  _request: AnimateGenerationRequest,
-) {}
+  request: AnimateGenerationRequest,
+) {
+  // Only the first video and the first audio are read.
+  const [video] = request.videos
+  const [audio] = request.audios
+
+  if (video || audio) {
+    await markStatus(generationId, 'scanning')
+    // A failed read is in the payload's errors, never a stop: the steps after it decide without it.
+    const scan = await runReferenceScan(video, audio)
+    await insertStep(passId, generationId, 1, 'reference_scan', scan)
+  }
+}
 
 /**
  * Starts an Animate (video) generation: its rows and charge (`openGeneration`),
