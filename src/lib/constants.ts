@@ -95,6 +95,9 @@ export const ANIMATE_VISION = {
   cameraEvidenceScenes: 12,
 } as const
 
+/** What Seedance 2.5 takes in one render: 50 reference materials in all, at most 30 of them images. */
+export const SEEDANCE_REFERENCE_LIMITS = { materials: 50, images: 30 } as const
+
 /**
  * Animate's step 3 (`asset_library_registration`): pictures are sent to the Ark asset library at most
  * `imageSize` px on their long side, and each new asset is checked until Ark has processed it.

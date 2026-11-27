@@ -5,6 +5,7 @@ import { canBeBrandMemory } from '../../lib/brandMemory/brandMemoryLib.js'
 import { animatePlan } from '../../lib/animatePlan/animatePlanLib.js'
 import { registrationItems } from '../../lib/animateStep3/animateAssetRegistrationLib.js'
 import { directorVideoRoute } from '../../lib/animateStep4/animateVideoRouterLib.js'
+import { referenceSelection } from '../../lib/animateStep5/animateReferenceSelectionLib.js'
 import { animateCost, costData } from '../../lib/mmaCost/mmaCostLib.js'
 import { plainImage } from '../../lib/mmaStep1/mmaCreateAssetsLib.js'
 import { stillMmaVars } from '../../lib/mmaVars/mmaVarsLib.js'
@@ -371,7 +372,7 @@ export async function startStillGeneration(
 
 /**
  * The MMA steps of an Animate, each fed by the one before, as `runStillPipeline`
- * does for a still. A step is numbered only when it runs. Steps 1 to 4 are written yet, and the plan
+ * does for a still. A step is numbered only when it runs. Steps 1 to 5 are written yet, and the plan
  * decided right after step 2.
  */
 async function runAnimatePipeline(
@@ -433,6 +434,15 @@ async function runAnimatePipeline(
   const startImage = routing ? routing.output.start_image_url : plan.start_image_url
   const dropped = startImage !== plan.start_image_url
 
+  const referencePlan = referenceSelection(
+    request.images,
+    startImage,
+    plan.end_image_url,
+    plan.frame_reference_image_urls,
+    vision.output.asset_manifest,
+  )
+  await insertStep(passId, generationId, ++stepNo, 'seedance_reference_selection', referencePlan)
+
   // Kept in the shared state, where the Animate Director puts it. Only logged when the write fails.
   await updateGeneration(generationId, {
     mg_mma_vars: {
@@ -448,6 +458,7 @@ async function runAnimatePipeline(
           : plan.frame_role_decision,
         audio_decision: vision.output.audio_decision,
         ...(routing && { director_video_routing: routing.output }),
+        seedance_reference_plan: referencePlan,
       },
     },
   }).catch(logMmaError)
