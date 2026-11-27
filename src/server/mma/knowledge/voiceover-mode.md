@@ -15,7 +15,7 @@ Use this module when one off-screen narrator carries the meaning while visuals p
 
 - **Voice-over | Narrative register | Prompt formula:** Register: [product testimony / explainer / documentary observation / founder story / memory essay / tutorial / travel diary / luxury brand film]. Keep the visual and vocal grammar consistent with this register and avoid mixing conflicting commercial, documentary or sales styles.
 
-- **Voice-over | Voice binding (use when an audio file is attached) | Prompt formula:** @Voice 1 runs continuously across the full clip and is the only voice. The edit follows its real cadence, stresses, pauses and breaths. Nobody on screen speaks, mouths the narration or performs direct-to-camera delivery.
+- **Voice-over | Voice binding (use when an audio file is attached) | Prompt formula:** @Audio 1 runs continuously across the full clip and is the only voice. The edit follows its real cadence, stresses, pauses and breaths. Nobody on screen speaks, mouths the narration or performs direct-to-camera delivery.
 
 - **Voice-over | Narrator specification | Prompt formula:** Narrator: [age impression], [accent or dialect], [pitch and timbre], [pace], [articulation], [emotional baseline and change], recorded through [microphone and room character]. Keep the performance conversational and physically plausible, with restrained breaths and pauses.
 
