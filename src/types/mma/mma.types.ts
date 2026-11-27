@@ -280,16 +280,18 @@ export interface KnowledgeDoc extends KnowledgeGuide {
 
 /** The production facts MMA step 2 routes on, built from step 1's asset plan. */
 export interface KnowledgeFacts {
-  media: 'image'
-  phase: 'image_prompt'
+  media: 'image' | 'video'
+  phase: 'image_prompt' | 'video_prompt'
   engine: string
-  audio_mode: 'muted'
-  camera_plan: false
+  /** Only on a video: Seedance 2.0 and 2.5 have guides of their own. */
+  engine_version?: string
+  audio_mode: string
+  camera_plan: boolean
   target_format: string
   source_faithful: boolean
   target_subjects: string[]
   human_safety_scope: string[]
-  target_audio_nature: 'unknown'
+  target_audio_nature: string
   target_output_medium: string
   target_capture_device: string
   target_visual_register: string
@@ -384,7 +386,7 @@ export interface KnowledgeRoute {
 /** `mg_payload` of MMA step 2 (`knowledge_files`). */
 export interface KnowledgeFilesPayload {
   error: null
-  input: { lane: StillLane; mode: 'create'; facts: KnowledgeFacts }
+  input: { lane: StillLane | AnimateLane; mode: 'create' | 'animate'; facts: KnowledgeFacts }
   output: { route: KnowledgeRoute; method: string; selected: KnowledgeSelection[] }
   timing: StepTiming
 }

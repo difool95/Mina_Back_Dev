@@ -236,10 +236,10 @@
       "phases": ["video_prompt"],
       "kind": "audio_contract",
       "specialized": true,
-      "include_reason": "The provider must generate a natural audible sound bed for this target.",
+      "include_reason": "The provider must generate a natural audible sound bed for this target, around the uploaded voice on a script job.",
       "match": {
         "all": [
-          { "fact": "audio_mode", "op": "eq", "value": "generated_native" },
+          { "fact": "audio_mode", "op": "in", "value": ["generated_native", "script_voice"] },
           { "fact": "target_audio_nature", "op": "in", "value": ["ambient_only", "on_camera_dialogue", "voice_over", "asmr", "mixed"] }
         ]
       }
@@ -268,9 +268,9 @@
       "phases": ["video_prompt"],
       "kind": "audio_contract",
       "specialized": true,
-      "include_reason": "The provider must generate designed sound for an explicitly cinematic target.",
+      "include_reason": "The provider must generate designed sound for an explicitly cinematic target, around the uploaded voice on a script job.",
       "match": {
-        "all": [{ "fact": "audio_mode", "op": "eq", "value": "generated_native" }],
+        "all": [{ "fact": "audio_mode", "op": "in", "value": ["generated_native", "script_voice"] }],
         "any_of": [
           { "all": [{ "fact": "target_visual_register", "op": "eq", "value": "cinematic" }] },
           { "all": [{ "fact": "target_format", "op": "in", "value": ["commercial", "brand_film", "trailer", "short_drama"] }] }

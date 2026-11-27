@@ -11,9 +11,11 @@ import {
   knowledgeRoute,
 } from '../../../lib/mmaStep2/mmaKnowledgeFilesLib.js'
 import type {
+  AnimateLane,
   CreateAssetOutput,
   KnowledgeCatalog,
   KnowledgeDoc,
+  KnowledgeFacts,
   KnowledgeFilesPayload,
   StillLane,
 } from '../../../types/mma/mma.types.js'
@@ -39,25 +41,18 @@ const docs: KnowledgeDoc[] = await Promise.all(
 )
 
 /**
- * MMA step 2, knowledge files: picks the guides step 3 hands Claude, by
- * checking the production facts of step 1's asset plan against the router
- * catalog. There is no AI call, so it takes no time.
+ * Knowledge files, for Create's step 2 and Animate's step 6: picks the guides the prompter is handed by
+ * checking the production facts against the router catalog. There is no AI call, so it takes no time.
  *
  * Returns the step's `mg_payload`, and the guides it picked with their text.
  */
-export function runKnowledgeFiles(lane: StillLane, assetPlan: CreateAssetOutput) {
+export function routeKnowledge(lane: StillLane | AnimateLane, mode: 'create' | 'animate', facts: KnowledgeFacts) {
   const startedAt = new Date()
-  //the facts are the result of the step 1 (asset plan), which are used to determine which guides to select from the knowledge catalog. 
-  const facts = knowledgeFacts(assetPlan, STILL_ENGINES[lane])
-
-  //This line is for creating the route for the knowledge files by calling the knowledgeRoute function with the catalog, catalogFile.hash, docs, and facts as parameters.
-  //The route contains the selected guides and their corresponding information.
   const route = knowledgeRoute(catalog, catalogFile.hash, docs, facts)
 
-  //THIS IS THE PAYLOAD THAT WILL BE RETURNED BY THE FUNCTION. IT CONTAINS THE INPUT, OUTPUT, AND TIMING INFORMATION FOR THE KNOWLEDGE FILES STEP.
   const payload: KnowledgeFilesPayload = {
     error: null,
-    input: { lane, mode: 'create', facts },
+    input: { lane, mode, facts },
     output: {
       route,
       method: KNOWLEDGE_ROUTER,
@@ -68,3 +63,7 @@ export function runKnowledgeFiles(lane: StillLane, assetPlan: CreateAssetOutput)
 
   return { payload, docs: docs.filter((doc) => route.selected_keys.includes(doc.key)) }
 }
+
+/** Create's step 2: the facts are those of step 1's asset plan. */
+export const runKnowledgeFiles = (lane: StillLane, assetPlan: CreateAssetOutput) =>
+  routeKnowledge(lane, 'create', knowledgeFacts(assetPlan, STILL_ENGINES[lane]))

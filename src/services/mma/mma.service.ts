@@ -6,6 +6,7 @@ import { animatePlan } from '../../lib/animatePlan/animatePlanLib.js'
 import { registrationItems } from '../../lib/animateStep3/animateAssetRegistrationLib.js'
 import { directorVideoRoute } from '../../lib/animateStep4/animateVideoRouterLib.js'
 import { referenceSelection } from '../../lib/animateStep5/animateReferenceSelectionLib.js'
+import { animateKnowledgeFacts } from '../../lib/animateStep6/animateKnowledgeFilesLib.js'
 import { animateCost, costData } from '../../lib/mmaCost/mmaCostLib.js'
 import { plainImage } from '../../lib/mmaStep1/mmaCreateAssetsLib.js'
 import { stillMmaVars } from '../../lib/mmaVars/mmaVarsLib.js'
@@ -28,7 +29,7 @@ import { runReferenceScan } from './animateStep1/animateReferenceScan.service.js
 import { runAnimateVision } from './animateStep2/animateVision.service.js'
 import { runAssetRegistration } from './animateStep3/animateAssetRegistration.service.js'
 import { runCreateAssetIntelligence } from './mmaStep1/mmaCreateAssets.service.js'
-import { runKnowledgeFiles } from './mmaStep2/mmaKnowledgeFiles.service.js'
+import { routeKnowledge, runKnowledgeFiles } from './mmaStep2/mmaKnowledgeFiles.service.js'
 import { runStillPrompter } from './mmaStep3/mmaStillPrompter.service.js'
 import { runGptImage, runNanoBanana } from './mmaStep4/mmaStillGenerate.service.js'
 import { supabase } from '../../services/thirdPartyClients/supabase.client.js'
@@ -372,7 +373,7 @@ export async function startStillGeneration(
 
 /**
  * The MMA steps of an Animate, each fed by the one before, as `runStillPipeline`
- * does for a still. A step is numbered only when it runs. Steps 1 to 5 are written yet, and the plan
+ * does for a still. A step is numbered only when it runs. Steps 1 to 6 are written yet, and the plan
  * decided right after step 2.
  */
 async function runAnimatePipeline(
@@ -443,6 +444,9 @@ async function runAnimatePipeline(
   )
   await insertStep(passId, generationId, ++stepNo, 'seedance_reference_selection', referencePlan)
 
+  const knowledge = routeKnowledge(request.lane, 'animate', animateKnowledgeFacts(vision.output, !!video, request.isSoundOn))
+  await insertStep(passId, generationId, ++stepNo, 'knowledge_files', knowledge.payload)
+
   // Kept in the shared state, where the Animate Director puts it. Only logged when the write fails.
   await updateGeneration(generationId, {
     mg_mma_vars: {
@@ -459,6 +463,7 @@ async function runAnimatePipeline(
         audio_decision: vision.output.audio_decision,
         ...(routing && { director_video_routing: routing.output }),
         seedance_reference_plan: referencePlan,
+        knowledge_routes: [knowledge.payload.output.route],
       },
     },
   }).catch(logMmaError)
