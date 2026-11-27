@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 
 import { ANIMATE_READER, SCRIBE, STILL_GENERATION_COSTS, STILL_RENDERERS } from '../../lib/constants.js'
 import { canBeBrandMemory } from '../../lib/brandMemory/brandMemoryLib.js'
-import { animatePlan } from '../../lib/animatePlan/animatePlanLib.js'
+import { animatePlan, aspectMismatch } from '../../lib/animatePlan/animatePlanLib.js'
 import { registrationItems } from '../../lib/animateStep3/animateAssetRegistrationLib.js'
 import { directorVideoRoute } from '../../lib/animateStep4/animateVideoRouterLib.js'
 import { referenceSelection } from '../../lib/animateStep5/animateReferenceSelectionLib.js'
@@ -30,6 +30,9 @@ import { runAnimateVision } from './animateStep2/animateVision.service.js'
 import { runAssetRegistration } from './animateStep3/animateAssetRegistration.service.js'
 import { runCreateAssetIntelligence } from './mmaStep1/mmaCreateAssets.service.js'
 import { routeKnowledge, runKnowledgeFiles } from './mmaStep2/mmaKnowledgeFiles.service.js'
+import { runMotionPrompter } from './animateStep7/animateMotionPrompter.service.js'
+import { imageSize } from './mmaUploads.service.js'
+import { nearestRatio } from '../../lib/animateStep7/animateMotionPrompterLib.js'
 import { runStillPrompter } from './mmaStep3/mmaStillPrompter.service.js'
 import { runGptImage, runNanoBanana } from './mmaStep4/mmaStillGenerate.service.js'
 import { supabase } from '../../services/thirdPartyClients/supabase.client.js'
@@ -373,7 +376,7 @@ export async function startStillGeneration(
 
 /**
  * The MMA steps of an Animate, each fed by the one before, as `runStillPipeline`
- * does for a still. A step is numbered only when it runs. Steps 1 to 6 are written yet, and the plan
+ * does for a still. A step is numbered only when it runs. Steps 1 to 7 are written yet, and the plan
  * decided right after step 2.
  */
 async function runAnimatePipeline(
@@ -414,7 +417,18 @@ async function runAnimatePipeline(
 
   // Decided in code with no row of its own: the flow and the role of every image. Nothing here stops
   // the run: a voice with no face to speak it goes to Seedance as text + audio.
-  const plan = animatePlan(request.images, video, vision.output, scan?.video ?? null)
+  let plan = animatePlan(request.images, video, vision.output, scan?.video ?? null, false)
+
+  // The shape Seedance renders: the user's ratio pill, or on a video job the source's own, when measured.
+  const renderRatio = !video ? request.aspectRatio : video.width && video.height ? nearestRatio(video.width, video.height) : null
+  // Aspect safety: a literal first frame must have the render's shape, or the pill would crop it. A lip-sync
+  // face is a reference to Seedance, not a first frame. An image that cannot be measured keeps its role.
+  if (plan.start_image_url && plan.flow !== 'seedance_lipsync' && renderRatio) {
+    const size = await imageSize(plan.start_image_url).catch((error) => (logMmaError(error), null))
+    if (size && aspectMismatch(size.width, size.height, renderRatio)) {
+      plan = animatePlan(request.images, video, vision.output, scan?.video ?? null, true)
+    }
+  }
   // Step 3 runs beside the steps after it, numbered now and written when it ends: only step 9 will
   // wait for it, before the render. A voice script rides as @Audio 1, so it is registered too.
   const items = registrationItems(vision.output.asset_manifest, vision.output.audio_decision?.kind === 'script' ? audio!.url : null)
@@ -435,6 +449,7 @@ async function runAnimatePipeline(
   const startImage = routing ? routing.output.start_image_url : plan.start_image_url
   const dropped = startImage !== plan.start_image_url
 
+  await markStatus(generationId, 'prompting')
   const referencePlan = referenceSelection(
     request.images,
     startImage,
@@ -448,23 +463,49 @@ async function runAnimatePipeline(
   await insertStep(passId, generationId, ++stepNo, 'knowledge_files', knowledge.payload)
 
   // Kept in the shared state, where the Animate Director puts it. Only logged when the write fails.
+  const vars = {
+    inputs: {
+      start_image_url: startImage,
+      end_image_url: plan.end_image_url,
+      frame_reference_image_urls: plan.frame_reference_image_urls,
+    },
+    meta: {
+      flow: plan.flow,
+      frame_role_decision: dropped
+        ? { ...plan.frame_role_decision, firstFrame: null, decidedBy: routing!.output.decided_by }
+        : plan.frame_role_decision,
+      audio_decision: vision.output.audio_decision,
+      ...(routing && { director_video_routing: routing.output }),
+      seedance_reference_plan: referencePlan,
+      knowledge_routes: [knowledge.payload.output.route],
+    },
+  }
+  await updateGeneration(generationId, { mg_mma_vars: vars }).catch(logMmaError)
+
+  // The length the render will have: a video edit keeps the source's, a lip-sync the voice's, else the user's pick.
+  const flowSeconds = video ? video.seconds : plan.flow === 'seedance_lipsync' ? audio!.seconds : request.durationSeconds
+  const motion = await runMotionPrompter({
+    brief: request.brief,
+    flow: plan.flow,
+    route: routing?.output.route ?? (plan.flow === 'seedance_video_voice' ? 'video_edit' : null),
+    audioMode: knowledge.payload.input.facts.audio_mode,
+    durationSeconds: flowSeconds,
+    aspectRatio: renderRatio,
+    referencePlan,
+    vision: vision.output,
+    scan,
+    docs: knowledge.docs,
+  })
+  if (motion.usage) spend.claude.push(motion.usage)
+  await insertStep(passId, generationId, ++stepNo, 'gpt_motion_one_shot', motion)
+  if (!motion.output) return fail('gpt_motion_one_shot_failed', motion.error)
+
+  const { motion_prompt, negative_prompt, debug: _debug, ...intelligence } = motion.output
   await updateGeneration(generationId, {
     mg_mma_vars: {
-      inputs: {
-        start_image_url: startImage,
-        end_image_url: plan.end_image_url,
-        frame_reference_image_urls: plan.frame_reference_image_urls,
-      },
-      meta: {
-        flow: plan.flow,
-        frame_role_decision: dropped
-          ? { ...plan.frame_role_decision, firstFrame: null, decidedBy: routing!.output.decided_by }
-          : plan.frame_role_decision,
-        audio_decision: vision.output.audio_decision,
-        ...(routing && { director_video_routing: routing.output }),
-        seedance_reference_plan: referencePlan,
-        knowledge_routes: [knowledge.payload.output.route],
-      },
+      ...vars,
+      prompts: { motion_prompt, gpt_negative_prompt: negative_prompt },
+      meta: { ...vars.meta, prompter_intelligence: intelligence },
     },
   }).catch(logMmaError)
 }

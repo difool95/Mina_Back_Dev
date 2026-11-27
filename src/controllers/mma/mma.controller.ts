@@ -48,7 +48,13 @@ export async function postStillGeneration(req: Request, res: Response) {
 }
 
 /** A video or a sound from Animate's upload row, with its length once fitted in the studio. */
-const timedUpload = z.object({ url: assetUrl, seconds: z.number().positive() })
+const timedUpload = z.object({
+  url: assetUrl,
+  seconds: z.number().positive(),
+  // A video's frame, when the studio measured it.
+  width: z.int().positive().optional(),
+  height: z.int().positive().optional(),
+})
 
 const animateBody = z.object({
   studioSessionId: z.uuid(),

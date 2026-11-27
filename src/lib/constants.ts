@@ -95,6 +95,12 @@ export const ANIMATE_VISION = {
   cameraEvidenceScenes: 12,
 } as const
 
+/**
+ * How far a start image's shape may be from the render's before it is demoted to a reference (aspect
+ * safety): 15%, so 3:4 against 2:3 passes, while 1:1 against 3:4 or 2:3 against 9:16 does not.
+ */
+export const ASPECT_SAFETY_TOLERANCE = 1.15
+
 /** What Seedance 2.5 takes in one render: 50 reference materials in all, at most 30 of them images. */
 export const SEEDANCE_REFERENCE_LIMITS = { materials: 50, images: 30 } as const
 
@@ -112,6 +118,15 @@ export const ARK_ASSETS = {
 
 /** How often, and how many times, an upload to the Gemini Files API is checked until Gemini has processed it. */
 export const GEMINI_FILE_POLL = { everyMs: 2000, maxChecks: 90 } as const
+
+//THIS IS THE AGENT OF THE MOTION PROMPTER, WHICH WRITES THE SEEDANCE PROMPT OF MMA STEP 7 OF ANIMATE MODE FROM THE BRIEF,
+// THE IMAGES, THE USED AUDIO AND THE GUIDES OF STEP 6. IT IS A MEDIUM EFFORT AGENT THAT USES THE CLAUDE-OPUS-5-5 MODEL.
+export const MOTION_PROMPTER = {
+  key: 'motion_animate_prompter',
+  model: 'claude-opus-5-5',
+  maxTokens: 12000,
+  effort: 'medium',
+} as const
 
 /** MMA step 4 on the Niche lane: NanoBanana Pro, rendering in 4K. */
 export const NANOBANANA = {

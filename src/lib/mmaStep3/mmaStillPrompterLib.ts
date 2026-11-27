@@ -5,6 +5,7 @@ import type {
   CreateAssetOutput,
   KnowledgeDoc,
   LabeledImage,
+  ReportedReceipt,
   StillPrompterAnswer,
   StillPrompterInput,
   StillPrompterOutput,
@@ -348,24 +349,28 @@ Set applied=false when the guide was irrelevant; use empty guide_evidence and pr
 The receipt reports this call only. It never appears inside clean_prompt and never changes the requested image.`
 }
 
-/** The still prompter's system prompt: its instructions, then each guide step 2 picked, then the receipt it owes. */
-export function prompterSystem(docs: KnowledgeDoc[]) {
-  const guides = docs.map((doc) => `═══ KNOWLEDGE FILE: ${doc.title} ═══\n${KNOWLEDGE_FILE_NOTE}\n\n${doc.content}`)
+/** Each picked guide as the prompter reads it, under its title and the note that the brief still rules. Shared with Animate's step 7. */
+export const knowledgeBlocks = (docs: KnowledgeDoc[]) =>
+  docs.map((doc) => `═══ KNOWLEDGE FILE: ${doc.title} ═══\n${KNOWLEDGE_FILE_NOTE}\n\n${doc.content}`).join('\n\n')
 
-  return `${STILL_PROMPTER_PROMPT}\n\n${guides.join('\n\n')}${knowledgeReceiptBlock(docs)}`
-}
+/** The still prompter's system prompt: its instructions, then each guide step 2 picked, then the receipt it owes. */
+export const prompterSystem = (docs: KnowledgeDoc[]) =>
+  `${STILL_PROMPTER_PROMPT}\n\n${knowledgeBlocks(docs)}${knowledgeReceiptBlock(docs)}`
 
 /** An excerpt long enough to prove something: 16–320 characters, with at least 3 words of 3 letters or more. */
 const substantive = (excerpt: string) =>
   excerpt.length >= 16 && excerpt.length <= 320 && (excerpt.match(/\p{L}{3,}/gu)?.length ?? 0) >= 3
 
-/** A guide counts as applied only when Claude says so and both its quotes are really in the guide and in the prompt. */
-function verifyReceipt(doc: KnowledgeDoc, answer: StillPrompterAnswer): VerifiedReceipt {
-  const reported = answer.knowledge_receipt?.find((entry) => entry.key === doc.key)
+/**
+ * A guide counts as applied only when Claude says so and both its quotes are really in the guide and in
+ * `prompt`. Shared with Animate's step 7.
+ */
+export function verifyReceipt(doc: KnowledgeDoc, receipts: ReportedReceipt[] | undefined, prompt: string): VerifiedReceipt {
+  const reported = receipts?.find((entry) => entry.key === doc.key)
   const { applied = false, lesson = '', guide_evidence = '', prompt_evidence = '' } = reported ?? {}
 
   const guideVerified = guide_evidence !== '' && doc.content.includes(guide_evidence)
-  const evidenceVerified = guideVerified && prompt_evidence !== '' && answer.clean_prompt.includes(prompt_evidence)
+  const evidenceVerified = guideVerified && prompt_evidence !== '' && prompt.includes(prompt_evidence)
   const guideSubstantive = substantive(guide_evidence)
   const promptSubstantive = substantive(prompt_evidence)
 
@@ -407,7 +412,7 @@ export function prompterOutput(answer: StillPrompterAnswer, docs: KnowledgeDoc[]
     debug: answer,
     parsed_ok: true,
     clean_prompt: sceneEdit ? `${SCENE_EDIT_LOCK}\n\n${prompterPrompt}` : prompterPrompt,
-    knowledge_receipt: docs.map((doc) => verifyReceipt(doc, answer)),
+    knowledge_receipt: docs.map((doc) => verifyReceipt(doc, answer.knowledge_receipt, answer.clean_prompt)),
     prompter_clean_prompt: prompterPrompt,
   }
 }

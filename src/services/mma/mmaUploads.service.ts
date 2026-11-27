@@ -39,3 +39,12 @@ export function deleteStudioImage(userId: string, url: string) {
 
   return deleteObject(key)
 }
+
+/** An R2 picture's own width and height, which Cloudflare reads from the file (`format=json`). */
+export async function imageSize(url: string) {
+  const response = await fetch(`${env.R2_PUBLIC_BASE_URL}/cdn-cgi/image/format=json/${url.slice(env.R2_PUBLIC_BASE_URL.length + 1)}`)
+  if (!response.ok) throw new Error(`Could not measure ${url} (${response.status})`)
+  const body = (await response.json()) as { width: number; height: number; original?: { width: number; height: number } }
+
+  return { width: body.original?.width ?? body.width, height: body.original?.height ?? body.height }
+}

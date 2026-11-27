@@ -1,4 +1,10 @@
-import type { AnimateVisionPayload, ReferenceScanPayload, TimedUpload } from '../../types/mma/mma.types.js'
+import type {
+  AnimateVisionPayload,
+  AspectRatio,
+  ReferenceScanPayload,
+  TimedUpload,
+} from '../../types/mma/mma.types.js'
+import { ASPECT_SAFETY_TOLERANCE } from '../constants.js'
 
 type Vision = NonNullable<AnimateVisionPayload['output']>
 
@@ -30,6 +36,12 @@ function lipsyncSpeaker(startImage: string | null, manifest: Vision['asset_manif
   )
 }
 
+/** Whether a `width` × `height` picture is too far from `ratio` to open a render of that shape. */
+export function aspectMismatch(width: number, height: number, ratio: AspectRatio) {
+  const [w, h] = ratio.split(':').map(Number)
+  return Math.abs(Math.log(width / height) - Math.log(w! / h!)) > Math.log(ASPECT_SAFETY_TOLERANCE)
+}
+
 /**
  * What the Animate pipeline decides in code right after step 2, with no row of its own: the flow, whether
  * the audio is laid on afterwards, and the role of every image (Animate Director, "right after step 2").
@@ -37,6 +49,8 @@ function lipsyncSpeaker(startImage: string | null, manifest: Vision['asset_manif
  *   state stays a reference and is named apart. Every other image is a reference, so references only
  *   and text-to-video are both valid.
  * - On a lip-sync job the speaking face becomes the start image.
+ * - Aspect safety: a first frame whose shape is too far from the render's (`isStartMismatched`, measured
+ *   by the pipeline) is demoted to a reference, as the render keeps the user's ratio pill.
  * Animate has no pinned frames and no Memory images yet, so neither rule of the old system applies.
  */
 export function animatePlan(
@@ -44,12 +58,13 @@ export function animatePlan(
   video: TimedUpload | undefined,
   vision: Vision,
   scanVideo: ReferenceScanPayload['output']['video'],
+  isStartMismatched: boolean,
 ) {
   const frames = vision.frame_decision
   const image = (index: number | null) => (index === null ? null : (images[index] ?? null))
 
   const flow = animateFlow(!!video, vision.audio_decision)
-  const firstFrame = image(frames.first_frame_index)
+  const firstFrame = isStartMismatched ? null : image(frames.first_frame_index)
   const endFrame = frames.morph && firstFrame ? image(frames.end_frame_index) : null
   const speaker = flow === 'seedance_lipsync' ? lipsyncSpeaker(firstFrame, vision.asset_manifest) : null
   const startImage = speaker ?? firstFrame
@@ -70,8 +85,8 @@ export function animatePlan(
       final_state_url: image(frames.final_state_index),
       references,
       frameCount: images.length,
-      decidedBy: speaker && speaker !== firstFrame ? 'lipsync_speaker' : 'mina_animate_vision',
-      rationale: frames.rationale,
+      decidedBy: isStartMismatched ? 'aspect_safety' : speaker && speaker !== firstFrame ? 'lipsync_speaker' : 'mina_animate_vision',
+      rationale: isStartMismatched ? 'Opening image demoted to reference: aspect_mismatch.' : frames.rationale,
       source_opening: scanVideo?.opening ?? null,
     },
   }

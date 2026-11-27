@@ -53,6 +53,9 @@ export type AnimateResolution = '720p' | '1080p'
 export interface TimedUpload {
   url: string
   seconds: number
+  /** A video's frame in pixels, when the studio measured it. */
+  width?: number
+  height?: number
 }
 
 export interface AnimateGenerationRequest {
@@ -814,4 +817,18 @@ export interface AnimateVisionPayload {
   provider: ClaudeProvider | null
   output: ReturnType<typeof visionOutput> | null
   timing: StepTiming
+}
+
+/** The motion prompter's answer in Animate's step 7, before code applies its notes. */
+export interface MotionPrompterAnswer {
+  video_prompt: string
+  negative_prompt: string
+  duration: number
+  multi_shot: boolean
+  audio: boolean
+  reference_notes?: { ref: string; note: string; use_in_render: boolean }[]
+  knowledge_applied?: { guide: string; technique: string; where: string }[]
+  /** Owed whenever a guide was sent, but nothing makes Claude send it. */
+  knowledge_receipt?: ReportedReceipt[]
+  direction_plan?: object[]
 }
