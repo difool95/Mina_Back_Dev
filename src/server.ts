@@ -2,6 +2,7 @@ import { createApp } from './app.js'
 import { env } from './config/env.js'
 import { scheduleAutoRefill } from './jobs/autoRefill.job.js'
 import { scheduleBrandMemoryExpiry } from './jobs/brandMemory.job.js'
+import { scheduleArkAssetSweep } from './jobs/byteplusAssets.job.js'
 import { scheduleExchangeRate, scheduleGenerationsCount } from './jobs/costRates.job.js'
 import { scheduleCreditExpiry } from './jobs/credits.job.js'
 import { schedulePurgeDeletedGenerations } from './jobs/generations.job.js'
@@ -17,3 +18,4 @@ scheduleExchangeRate()
 scheduleGenerationsCount()
 scheduleBrandMemoryExpiry()
 schedulePurgeDeletedGenerations()
+scheduleArkAssetSweep()

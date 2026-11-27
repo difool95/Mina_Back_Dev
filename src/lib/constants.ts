@@ -187,6 +187,16 @@ export const GENERATION_PURGE_DAYS = 30
 /** The hour of the day, in TIME_ZONE, the deleted generations purge runs at. */
 export const GENERATION_PURGE_HOUR = 10
 
+/**
+ * How long an asset registered for a render (`byteplus_assets.ephemeral`) can go unused before the
+ * daily sweep deletes it from the Ark asset library and from the cache. Long, so pictures used again
+ * skip registration: at a few generations a day this stays far under Ark's 1 million assets.
+ */
+export const ARK_ASSET_EXPIRY_DAYS = 30
+
+/** The hour of the day, in TIME_ZONE, the Ark asset sweep runs at. */
+export const ARK_ASSET_SWEEP_HOUR = 11
+
 // Prices in USD per million tokens.Checked on 2026-10-16 against each provider's pricing page.
 /** Claude: cache writes are the 5-minute kind (1.25× input), cache reads 0.1× input. */
 export const CLAUDE_PRICES: Record<string, { input: number; output: number; cacheWrite: number; cacheRead: number }> = {

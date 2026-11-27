@@ -13,7 +13,7 @@ type AssetType = keyof typeof ARK_ASSETS.groups
  * A file's `asset://` handle: from `byteplus_assets` when it was registered before and is still Active,
  * else registered now (`sentUrl` is the copy Ark fetches) and saved there. The cache key is the file's
  * own URL, which names it by its content's SHA-256, so one row per asset is enough. A reused row's
- * `updated_at` is refreshed: the daily sweep deletes rows unused for 24 hours, with their asset.
+ * `updated_at` is refreshed: the daily sweep deletes rows unused for ARK_ASSET_EXPIRY_DAYS, with their asset.
  * Only logged when the cache cannot be read or written: the handle matters more.
  */
 async function assetHandle(ownerPassId: string, url: string, sentUrl: string, assetType: AssetType, name: string) {

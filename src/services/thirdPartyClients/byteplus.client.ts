@@ -69,3 +69,6 @@ export async function registerArkAsset(url: string, assetType: keyof typeof ARK_
     await sleep(ARK_ASSETS.poll.everyMs)
   }
 }
+
+/** Deletes an asset from the library for good: its handle stops working for Seedance at once. */
+export const deleteArkAsset = (assetId: string) => arkOpenApi<object>('DeleteAsset', { Id: assetId })
