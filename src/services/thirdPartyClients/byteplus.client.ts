@@ -48,17 +48,18 @@ async function arkOpenApi<T>(action: string, body: object) {
   return json.Result
 }
 
-/** Creates an asset group (the only type Ark offers, AIGC) and returns its id. */
-export const createArkAssetGroup = async (name: string) =>
-  (await arkOpenApi<{ Id: string }>('CreateAssetGroup', { Name: name, GroupType: 'AIGC' })).Id
-
 /**
- * Registers a public file in an asset group, waits until Ark has processed it (Processing → Active),
+ * Registers a public file in one of Mina's asset groups, waits until Ark has processed it (Processing → Active),
  * and returns the `asset://` handle Seedance takes in place of the file's URL. A file Ark refuses
  * (Failed, e.g. its moderation) throws with Ark's code and message.
  */
-export async function registerArkAsset(groupId: string, url: string, assetType: 'Image' | 'Video' | 'Audio', name: string) {
-  const { Id } = await arkOpenApi<{ Id: string }>('CreateAsset', { GroupId: groupId, URL: url, AssetType: assetType, Name: name.slice(0, 64) })
+export async function registerArkAsset(url: string, assetType: keyof typeof ARK_ASSETS.groups, name: string) {
+  const { Id } = await arkOpenApi<{ Id: string }>('CreateAsset', {
+    GroupId: ARK_ASSETS.groups[assetType],
+    URL: url,
+    AssetType: assetType,
+    Name: name.slice(0, 64),
+  })
 
   for (let checks = 0; ; checks++) {
     const asset = await arkOpenApi<{ Status: string; Error?: { Code: string; Message: string } }>('GetAsset', { Id })

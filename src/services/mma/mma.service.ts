@@ -433,7 +433,7 @@ async function runAnimatePipeline(
   const items = registrationItems(vision.output.asset_manifest, vision.output.audio_decision?.kind === 'script' ? audio!.url : null)
   if (items.length) {
     const registrationNo = ++stepNo
-    runAssetRegistration(generationId, items, scan?.video ?? null)
+    runAssetRegistration(passId, items, scan?.video ?? null)
       .then((registration) => insertStep(passId, generationId, registrationNo, 'asset_library_registration', registration))
       .catch(logMmaError)
   }

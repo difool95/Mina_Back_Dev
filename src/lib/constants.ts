@@ -98,8 +98,14 @@ export const ANIMATE_VISION = {
 /**
  * Animate's step 3 (`asset_library_registration`): pictures are sent to the Ark asset library at most
  * `imageSize` px on their long side, and each new asset is checked until Ark has processed it.
+ * Every asset goes in one of Mina's two fixed groups, by type: pictures (portraits included) in one,
+ * videos in the other. A voice script goes with the videos: the old system had no audio group.
  */
-export const ARK_ASSETS = { imageSize: 2160, poll: { everyMs: 2000, maxChecks: 150 } } as const
+export const ARK_ASSETS = {
+  imageSize: 2160,
+  poll: { everyMs: 2000, maxChecks: 150 },
+  groups: { Image: 'group-20260731155303-svjlx', Video: 'group-20260731155115-stc8w', Audio: 'group-20260731155115-stc8w' },
+} as const
 
 /** How often, and how many times, an upload to the Gemini Files API is checked until Gemini has processed it. */
 export const GEMINI_FILE_POLL = { everyMs: 2000, maxChecks: 90 } as const
