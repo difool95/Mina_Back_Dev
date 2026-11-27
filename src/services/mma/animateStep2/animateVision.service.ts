@@ -5,7 +5,7 @@ import { ANIMATE_VISION } from '../../../lib/constants.js'
 import { stepTiming } from '../../../lib/date.js'
 import {
   ANIMATE_VISION_PROMPT,
-  videoFirstFrame,
+  videoFrame,
   visionContent,
   visionIntro,
   visionManifest,
@@ -46,7 +46,7 @@ export async function runAnimateVision(
   try {
     const reads = { video: scan?.video ?? null, audio: scan?.audio ?? null }
     const manifest = visionManifest(images, video)
-    const openingFrame = video ? videoFirstFrame(env.R2_PUBLIC_BASE_URL, video.url) : null
+    const openingFrame = video ? videoFrame(env.R2_PUBLIC_BASE_URL, video.url, 0) : null
     let answer: AnimateVisionAnswer | null = null
 
     if (images.length || video || audio) {

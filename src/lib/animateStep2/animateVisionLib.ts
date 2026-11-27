@@ -199,9 +199,9 @@ NAME FRAMES BY ASSET ID. Every frame_decision pick must fill BOTH fields: the
 DIFFERENT numbering systems — asset_4 is NOT frame index 4 and is often frame
 index 0. When they would disagree, the asset id is the one that counts.`
 
-/** The source video's first frame, cut by Cloudflare from the R2 file: no ffmpeg needed. */
-export const videoFirstFrame = (publicBaseUrl: string, url: string) =>
-  `${publicBaseUrl}/cdn-cgi/media/mode=frame,time=0s,width=${MMA_IMAGE_WIDTH},format=jpg/${url.slice(publicBaseUrl.length + 1)}`
+/** The frame of an R2 video at `second`, cut by Cloudflare from the file: no ffmpeg needed. */
+export const videoFrame = (publicBaseUrl: string, url: string, second: number) =>
+  `${publicBaseUrl}/cdn-cgi/media/mode=frame,time=${second}s,width=${MMA_IMAGE_WIDTH},format=jpg/${url.slice(publicBaseUrl.length + 1)}`
 
 /**
  * The asset manifest Vision is shown before it reads anything: every image in the upload row's order

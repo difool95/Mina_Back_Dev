@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { ANIMATE_READER, SCRIBE, STILL_GENERATION_COSTS, STILL_RENDERERS } from '../../lib/constants.js'
 import { canBeBrandMemory } from '../../lib/brandMemory/brandMemoryLib.js'
 import { animatePlan } from '../../lib/animatePlan/animatePlanLib.js'
+import { registrationItems } from '../../lib/animateStep3/animateAssetRegistrationLib.js'
 import { animateCost, costData } from '../../lib/mmaCost/mmaCostLib.js'
 import { plainImage } from '../../lib/mmaStep1/mmaCreateAssetsLib.js'
 import { stillMmaVars } from '../../lib/mmaVars/mmaVarsLib.js'
@@ -23,6 +24,7 @@ import { logMmaError } from './mmaErrorLogger.service.js'
 import { writeSeo } from './mmaSeo.service.js'
 import { runReferenceScan } from './animateStep1/animateReferenceScan.service.js'
 import { runAnimateVision } from './animateStep2/animateVision.service.js'
+import { runAssetRegistration } from './animateStep3/animateAssetRegistration.service.js'
 import { runCreateAssetIntelligence } from './mmaStep1/mmaCreateAssets.service.js'
 import { runKnowledgeFiles } from './mmaStep2/mmaKnowledgeFiles.service.js'
 import { runStillPrompter } from './mmaStep3/mmaStillPrompter.service.js'
@@ -368,7 +370,7 @@ export async function startStillGeneration(
 
 /**
  * The MMA steps of an Animate, each fed by the one before, as `runStillPipeline`
- * does for a still. A step is numbered only when it runs. Steps 1 and 2 are written yet, and the plan
+ * does for a still. A step is numbered only when it runs. Steps 1 to 3 are written yet, and the plan
  * decided right after step 2.
  */
 async function runAnimatePipeline(
@@ -425,6 +427,16 @@ async function runAnimatePipeline(
       },
     },
   }).catch(logMmaError)
+
+  // Step 3 runs beside the steps after it, numbered now and written when it ends: only step 9 will
+  // wait for it, before the render. A voice script rides as @Audio 1, so it is registered too.
+  const items = registrationItems(vision.output.asset_manifest, vision.output.audio_decision?.kind === 'script' ? audio!.url : null)
+  if (items.length) {
+    const registrationNo = ++stepNo
+    runAssetRegistration(generationId, items, scan?.video ?? null)
+      .then((registration) => insertStep(passId, generationId, registrationNo, 'asset_library_registration', registration))
+      .catch(logMmaError)
+  }
 }
 
 /**

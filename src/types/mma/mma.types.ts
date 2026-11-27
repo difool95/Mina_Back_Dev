@@ -636,6 +636,20 @@ export interface MmaSpend {
     | null
 }
 
+/** One file Animate's step 3 registers in the Ark asset library, as its `input.items` lists it. */
+export interface RegistrationItem {
+  url: string
+  name: string
+  mediaType: 'image' | 'video' | 'audio'
+}
+
+/** A file Ark could not register: Seedance will refuse it, so step 9 does not render with it. */
+export interface RegistrationBlocker {
+  kind: RegistrationItem['mediaType']
+  url: string
+  reason: string
+}
+
 /** Every paid call an Animate made so far, filled in as its steps run: what its `mg_cost_data` will be priced from. */
 export interface AnimateSpend {
   /** Step 1's Gemini reads of the video and the audio. */
@@ -695,7 +709,8 @@ export interface MmaCostData {
  */
 export interface VideoReaderAnswer {
   has_visible_real_person: boolean
-  characters: unknown[]
+  /** Step 3 cuts one portrait per real, visible person. */
+  characters: { id: string; is_real_person: boolean; visible: boolean }[]
   scenes: {
     start_sec: number
     end_sec: number

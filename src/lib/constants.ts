@@ -95,6 +95,12 @@ export const ANIMATE_VISION = {
   cameraEvidenceScenes: 12,
 } as const
 
+/**
+ * Animate's step 3 (`asset_library_registration`): pictures are sent to the Ark asset library at most
+ * `imageSize` px on their long side, and each new asset is checked until Ark has processed it.
+ */
+export const ARK_ASSETS = { imageSize: 2160, poll: { everyMs: 2000, maxChecks: 150 } } as const
+
 /** How often, and how many times, an upload to the Gemini Files API is checked until Gemini has processed it. */
 export const GEMINI_FILE_POLL = { everyMs: 2000, maxChecks: 90 } as const
 

@@ -1,9 +1,7 @@
-import { createHash, createHmac } from 'node:crypto'
+import { createHmac } from 'node:crypto'
 
 import { env } from '../config/env.js'
-
-const sha256 = (data: string | Buffer) => createHash('sha256').update(data).digest('hex')
-const hmac = (key: string | Buffer, data: string) => createHmac('sha256', key).update(data).digest()
+import { hmac, sha256 } from '../lib/hash.js'
 
 //This method is for making requests to the R2 storage service. It takes the HTTP method (PUT or DELETE), the key of the object to be stored or deleted,
 // and an optional file object containing the body and content type of the file to be stored, and signs the request with the appropriate AWS signature.
