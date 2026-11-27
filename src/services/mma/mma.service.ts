@@ -4,6 +4,7 @@ import { ANIMATE_READER, SCRIBE, STILL_GENERATION_COSTS, STILL_RENDERERS } from 
 import { canBeBrandMemory } from '../../lib/brandMemory/brandMemoryLib.js'
 import { animatePlan } from '../../lib/animatePlan/animatePlanLib.js'
 import { registrationItems } from '../../lib/animateStep3/animateAssetRegistrationLib.js'
+import { directorVideoRoute } from '../../lib/animateStep4/animateVideoRouterLib.js'
 import { animateCost, costData } from '../../lib/mmaCost/mmaCostLib.js'
 import { plainImage } from '../../lib/mmaStep1/mmaCreateAssetsLib.js'
 import { stillMmaVars } from '../../lib/mmaVars/mmaVarsLib.js'
@@ -370,7 +371,7 @@ export async function startStillGeneration(
 
 /**
  * The MMA steps of an Animate, each fed by the one before, as `runStillPipeline`
- * does for a still. A step is numbered only when it runs. Steps 1 to 3 are written yet, and the plan
+ * does for a still. A step is numbered only when it runs. Steps 1 to 4 are written yet, and the plan
  * decided right after step 2.
  */
 async function runAnimatePipeline(
@@ -412,22 +413,6 @@ async function runAnimatePipeline(
   // Decided in code with no row of its own: the flow and the role of every image. Nothing here stops
   // the run: a voice with no face to speak it goes to Seedance as text + audio.
   const plan = animatePlan(request.images, video, vision.output, scan?.video ?? null)
-  // Kept in the shared state, where the Animate Director puts it. Only logged when the write fails.
-  await updateGeneration(generationId, {
-    mg_mma_vars: {
-      inputs: {
-        start_image_url: plan.start_image_url,
-        end_image_url: plan.end_image_url,
-        frame_reference_image_urls: plan.frame_reference_image_urls,
-      },
-      meta: {
-        flow: plan.flow,
-        frame_role_decision: plan.frame_role_decision,
-        audio_decision: vision.output.audio_decision,
-      },
-    },
-  }).catch(logMmaError)
-
   // Step 3 runs beside the steps after it, numbered now and written when it ends: only step 9 will
   // wait for it, before the render. A voice script rides as @Audio 1, so it is registered too.
   const items = registrationItems(vision.output.asset_manifest, vision.output.audio_decision?.kind === 'script' ? audio!.url : null)
@@ -437,6 +422,35 @@ async function runAnimatePipeline(
       .then((registration) => insertStep(passId, generationId, registrationNo, 'asset_library_registration', registration))
       .catch(logMmaError)
   }
+
+  // A video with a voice script is always edited: the router only runs for the other video jobs.
+  let routing = null
+  if (plan.flow === 'seedance_video') {
+    routing = directorVideoRoute(video!.url, plan.start_image_url, request.images, vision.output)
+    await insertStep(passId, generationId, ++stepNo, 'director_video_router', routing)
+  }
+  // The swap guard can drop the start image: it then leaves the job altogether.
+  const startImage = routing ? routing.output.start_image_url : plan.start_image_url
+  const dropped = startImage !== plan.start_image_url
+
+  // Kept in the shared state, where the Animate Director puts it. Only logged when the write fails.
+  await updateGeneration(generationId, {
+    mg_mma_vars: {
+      inputs: {
+        start_image_url: startImage,
+        end_image_url: plan.end_image_url,
+        frame_reference_image_urls: plan.frame_reference_image_urls,
+      },
+      meta: {
+        flow: plan.flow,
+        frame_role_decision: dropped
+          ? { ...plan.frame_role_decision, firstFrame: null, decidedBy: routing!.output.decided_by }
+          : plan.frame_role_decision,
+        audio_decision: vision.output.audio_decision,
+        ...(routing && { director_video_routing: routing.output }),
+      },
+    },
+  }).catch(logMmaError)
 }
 
 /**
