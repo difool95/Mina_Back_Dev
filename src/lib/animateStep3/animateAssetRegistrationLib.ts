@@ -26,9 +26,13 @@ export function registrationItems(
   return items
 }
 
-/** An R2 video without its sound track, cut by Cloudflare from the file: no ffmpeg needed. */
+/**
+ * An R2 video without its sound track, cut by Cloudflare from the file: no ffmpeg needed. Without a size
+ * Cloudflare shrinks it, so it gets its 2000 px ceiling, which `scale-down` never enlarges to: the studio's
+ * videos (1920 px at most) keep their own size.
+ */
 export const silentVideoUrl = (publicBaseUrl: string, url: string) =>
-  `${publicBaseUrl}/cdn-cgi/media/mode=video,audio=false/${url.slice(publicBaseUrl.length + 1)}`
+  `${publicBaseUrl}/cdn-cgi/media/mode=video,audio=false,width=2000,height=2000,fit=scale-down/${url.slice(publicBaseUrl.length + 1)}`
 
 /** A picture as Ark receives it: Cloudflare's PNG copy, at most 2160 px on its long side. */
 export const arkImageUrl = (publicBaseUrl: string, url: string) =>
