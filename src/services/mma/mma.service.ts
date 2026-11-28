@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 
-import { ANIMATE_READER, SCRIBE, SEEDANCE, STILL_GENERATION_COSTS, STILL_RENDERERS } from '../../lib/constants.js'
+import { ANIMATE_READER, R2_VIDEOS_PREFIX, SCRIBE, SEEDANCE, STILL_GENERATION_COSTS, STILL_RENDERERS } from '../../lib/constants.js'
 import { canBeBrandMemory } from '../../lib/brandMemory/brandMemoryLib.js'
 import { stepTiming } from '../../lib/date.js'
 import { animatePlan, aspectMismatch } from '../../lib/animatePlan/animatePlanLib.js'
@@ -33,7 +33,9 @@ import { runCreateAssetIntelligence } from './mmaStep1/mmaCreateAssets.service.j
 import { routeKnowledge, runKnowledgeFiles } from './mmaStep2/mmaKnowledgeFiles.service.js'
 import { runMotionPrompter } from './animateStep7/animateMotionPrompter.service.js'
 import { runSeedanceRender } from './animateStep9/animateSeedance.service.js'
+import { runAudioOverlay } from './animateStep10/animateAudioOverlay.service.js'
 import { imageSize } from './mmaUploads.service.js'
+import { putObject } from '../r2.service.js'
 import { nearestRatio, toSeedanceRatio } from '../../lib/animateStep7/animateMotionPrompterLib.js'
 import { runStillPrompter } from './mmaStep3/mmaStillPrompter.service.js'
 import { runGptImage, runNanoBanana } from './mmaStep4/mmaStillGenerate.service.js'
@@ -378,7 +380,7 @@ export async function startStillGeneration(
 
 /**
  * The MMA steps of an Animate, each fed by the one before, as `runStillPipeline`
- * does for a still. A step is numbered only when it runs. Steps 1 to 9 are written, and the plan
+ * does for a still. A step is numbered only when it runs. Steps 1 to 10 are written, and the plan
  * decided right after step 2.
  */
 async function runAnimatePipeline(
@@ -523,7 +525,6 @@ async function runAnimatePipeline(
   const generateAudio = soundMode !== 'muted' && (!plan.audioOverlay || keepsOwnSound)
   const render = await runSeedanceRender({
     passId,
-    generationId,
     flow: plan.flow,
     route: routing?.output.route ?? (plan.flow === 'seedance_video_voice' ? 'video_edit' : null),
     references: motion.output.references,
@@ -545,7 +546,7 @@ async function runAnimatePipeline(
   await insertStep(passId, generationId, ++stepNo, render.stepType, render.payload)
 
   // Step 8: the video's own sound was refused and the silent twin rendered instead.
-  if (render.audioDegrade && render.videoUrl) {
+  if (render.audioDegrade && render.video) {
     const degrade = {
       error: 'The provider refused the audio during rendering — the video re-rendered without sound using the muted source-video twin',
       status: 'healed',
@@ -554,20 +555,45 @@ async function runAnimatePipeline(
     await insertStep(passId, generationId, ++stepNo, 'audio_ref_degrade', degrade)
   }
 
-  if (!render.videoUrl) return fail(render.code ?? `${render.stepType}_failed`, render.payload.error)
+  if (!render.video) return fail(render.code ?? `${render.stepType}_failed`, render.payload.error)
+
+  // Step 10: the user's music or ambience laid on the render, when the brief asked for it.
+  let final = render.video
+  let overlay = null
+  if (plan.audioOverlay) {
+    overlay = await runAudioOverlay({
+      video: render.video,
+      videoUrl: render.renderedUrl!,
+      audioUrl: audio!.url,
+      audioSeconds: audio!.seconds,
+      videoSeconds: video ? video.seconds : request.durationSeconds,
+      // Without the video's own sound (no video, or its silent twin rendered), the track can only replace it.
+      mix: decision?.mix === 'under' && keepsOwnSound && !render.audioDegrade ? 'under' : 'replace',
+      briefQuote: decision?.brief_quote ?? '',
+    })
+    if (overlay.mixed) final = overlay.mixed
+  }
+
+  // Stored once, whichever video is final: the mixed one, or the render as it came.
+  const videoUrl = await putObject(`${R2_VIDEOS_PREFIX}/${generationId}_${Date.now()}.mp4`, final, 'video/mp4')
+  if (overlay) {
+    if (overlay.mixed) overlay.payload.output = { final_url: videoUrl }
+    await insertStep(passId, generationId, ++stepNo, 'audio_overlay', overlay.payload)
+  }
 
   // The video exists by now, so a failed update here is only logged: no refund.
   await updateGeneration(generationId, {
     mg_status: 'done',
     mg_mma_status: 'done',
     mg_prompt: motion_prompt,
-    mg_output_url: render.videoUrl,
+    mg_output_url: videoUrl,
     mg_mma_vars: {
       ...prompted,
       outputs: {
         seedance_prediction_id: render.taskIds.at(-1),
         seedance_tasks: render.taskIds,
-        seedance_video_url: render.videoUrl,
+        rendered_video_url: render.renderedUrl,
+        seedance_video_url: videoUrl,
       },
       meta: {
         ...prompted.meta,

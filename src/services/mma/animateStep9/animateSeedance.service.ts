@@ -1,14 +1,13 @@
 import { setTimeout as sleep } from 'node:timers/promises'
 
 import { env } from '../../../config/env.js'
-import { ANIMATE_LANE_PRICES, R2_VIDEOS_PREFIX, SEEDANCE } from '../../../lib/constants.js'
+import { ANIMATE_LANE_PRICES, SEEDANCE } from '../../../lib/constants.js'
 import { stepTiming } from '../../../lib/date.js'
 import { sha256 } from '../../../lib/hash.js'
 import { arkImageUrl } from '../../../lib/animateStep3/animateAssetRegistrationLib.js'
 import { renumberImageTags, type motionPrompterOutput } from '../../../lib/animateStep7/animateMotionPrompterLib.js'
 import { seedanceBody, seedanceStepType, seedanceText } from '../../../lib/animateStep9/animateSeedanceLib.js'
 import type { AnimateLane, AnimateResolution, SeedanceRatio, SeedanceTask, TimedUpload } from '../../../types/mma/mma.types.js'
-import { putObject } from '../../r2.service.js'
 import { createSeedanceTask, getSeedanceTask, SeedanceError } from '../../thirdPartyClients/seedance.client.js'
 import { assetHandle, type runAssetRegistration } from '../animateStep3/animateAssetRegistration.service.js'
 import { readImage } from '../mmaStep4/mmaStillGenerate.service.js'
@@ -55,12 +54,12 @@ function libraryHandles(registration: Registration | null) {
  * - Builds the request (`seedanceBody`) and polls its task.
  * - Heals, each once: a picture Seedance refuses as a real person gets every picture registered; the video's
  *   own sound refused gets the silent twin and no sound (step 8); a voice refused gets registered.
- * - Stores the video in R2.
+ * - Downloads the video, which the pipeline stores once its last step is done (step 10 may still lay a
+ *   track on it).
  * Returns the step's `mg_payload`, with what the pipeline needs next beside it.
  */
 export async function runSeedanceRender(job: {
   passId: string
-  generationId: string
   flow: string
   route: string | null
   references: ReturnType<typeof motionPrompterOutput>['references']
@@ -87,7 +86,7 @@ export async function runSeedanceRender(job: {
   let audioDegrade: string | null = null
   let scriptRetried = false
   let task: SeedanceTask | null = null
-  let videoUrl: string | null = null
+  let video: Buffer | null = null
   let error: unknown = null
 
   const { handles, twin } = libraryHandles(await Promise.race([job.registration, sleep(SEEDANCE.libraryGateMs, null)]))
@@ -156,8 +155,8 @@ export async function runSeedanceRender(job: {
       }
     }
 
-    const file = await readImage(task.content!.video_url)
-    videoUrl = await putObject(`${R2_VIDEOS_PREFIX}/${job.generationId}_${Date.now()}.mp4`, file.bytes, 'video/mp4')
+    // Seedance's link lasts 24 hours: the video is fetched now.
+    video = (await readImage(task.content!.video_url)).bytes
   } catch (renderError) {
     error = renderError
     logMmaError(renderError)
@@ -167,7 +166,9 @@ export async function runSeedanceRender(job: {
 
   return {
     stepType,
-    videoUrl,
+    video,
+    /** Seedance's own link to the render, valid 24 hours. */
+    renderedUrl: task?.content?.video_url ?? null,
     usage,
     taskIds,
     audioDegrade,
@@ -181,7 +182,7 @@ export async function runSeedanceRender(job: {
       output: {
         raw: task ? [{ usage, prediction_id: task.id }] : [],
         usage,
-        videos: videoUrl ? [{ url: videoUrl }] : [],
+        videos: video ? [{ url: task!.content!.video_url }] : [],
       },
       provider: {
         seedance: {
