@@ -8,7 +8,7 @@ import { registrationItems } from '../../lib/animateStep3/animateAssetRegistrati
 import { directorVideoRoute } from '../../lib/animateStep4/animateVideoRouterLib.js'
 import { referenceSelection } from '../../lib/animateStep5/animateReferenceSelectionLib.js'
 import { animateKnowledgeFacts, audioMode } from '../../lib/animateStep6/animateKnowledgeFilesLib.js'
-import { animateCost, animateSeconds, costData } from '../../lib/mmaCost/mmaCostLib.js'
+import { animateCost, animateCostData, animateSeconds, costData } from '../../lib/mmaCost/mmaCostLib.js'
 import { plainImage } from '../../lib/mmaStep1/mmaCreateAssetsLib.js'
 import { stillMmaVars } from '../../lib/mmaVars/mmaVarsLib.js'
 import type {
@@ -35,7 +35,7 @@ import { runMotionPrompter } from './animateStep7/animateMotionPrompter.service.
 import { runSeedanceRender } from './animateStep9/animateSeedance.service.js'
 import { runAudioOverlay } from './animateStep10/animateAudioOverlay.service.js'
 import { imageSize } from './mmaUploads.service.js'
-import { putObject } from '../r2.service.js'
+import { storeVideo } from './mmaVideo.service.js'
 import { nearestRatio, toSeedanceRatio } from '../../lib/animateStep7/animateMotionPrompterLib.js'
 import { runStillPrompter } from './mmaStep3/mmaStillPrompter.service.js'
 import { runGptImage, runNanoBanana } from './mmaStep4/mmaStillGenerate.service.js'
@@ -392,7 +392,7 @@ async function runAnimatePipeline(
   spend: AnimateSpend,
 ) {
   const fail = (code: string, message: string | null) =>
-    failGeneration(passId, generationId, cost, code, message ?? '', {})
+    failGeneration(passId, generationId, cost, code, message ?? '', animateCostData(spend, 0, costRates()))
 
   // Only the first video and the first audio are read.
   const [video] = request.videos
@@ -542,7 +542,10 @@ async function runAnimatePipeline(
     lane: request.lane,
     registration,
   })
-  if (render.usage) spend.seedance.push({ model: SEEDANCE.model, completion_tokens: render.usage.completion_tokens })
+  if (render.usage) {
+    const { completion_tokens } = render.usage
+    spend.seedance.push({ model: SEEDANCE.model, completion_tokens, resolution: request.resolution, withVideo: !!video })
+  }
   await insertStep(passId, generationId, ++stepNo, render.stepType, render.payload)
 
   // Step 8: the video's own sound was refused and the silent twin rendered instead.
@@ -574,8 +577,17 @@ async function runAnimatePipeline(
     if (overlay.mixed) final = overlay.mixed
   }
 
-  // Stored once, whichever video is final: the mixed one, or the render as it came.
-  const videoUrl = await putObject(`${R2_VIDEOS_PREFIX}/${generationId}_${Date.now()}.mp4`, final, 'video/mp4')
+  // The video's SEO, written like a still's from its prompt (gpt-4o-mini, priced in the spend), then the video
+  // stored once with it and Mina's credit written in: the mixed one, or the render as it came.
+  const { seo, spend: seoSpend } = await writeSeo(
+    passId,
+    generationId,
+    motion_prompt,
+    { aspectRatio: renderRatio ?? request.aspectRatio, platform: request.platform },
+    video ? video.seconds : request.durationSeconds,
+  )
+  spend.seo = seoSpend
+  const { url: videoUrl, provenance } = await storeVideo(final, seo, `${R2_VIDEOS_PREFIX}/${generationId}_${Date.now()}`)
   if (overlay) {
     if (overlay.mixed) overlay.payload.output = { final_url: videoUrl }
     await insertStep(passId, generationId, ++stepNo, 'audio_overlay', overlay.payload)
@@ -587,6 +599,8 @@ async function runAnimatePipeline(
     mg_mma_status: 'done',
     mg_prompt: motion_prompt,
     mg_output_url: videoUrl,
+    mg_meta: { seo, provenance },
+    mg_cost_data: animateCostData(spend, cost, costRates()),
     mg_mma_vars: {
       ...prompted,
       outputs: {
@@ -625,11 +639,11 @@ export async function startAnimateGeneration(
 
   // Started without waiting, like a still's: anything thrown is logged, the matcha refunded and the generation marked failed.
   // Every paid call is added to `spend` as it returns, for the generation's `mg_cost_data`.
-  const spend: AnimateSpend = { gemini: [], scribe: [], claude: [], seedance: [] }
+  const spend: AnimateSpend = { gemini: [], scribe: [], claude: [], seo: null, seedance: [] }
   runAnimatePipeline(passId, generationId, sessionId, request, cost, spend)
     .catch((error) => {
       logMmaError(error)
-      return failGeneration(passId, generationId, cost, 'mma_pipeline_failed', (error as Error).message, {})
+      return failGeneration(passId, generationId, cost, 'mma_pipeline_failed', (error as Error).message, animateCostData(spend, 0, costRates()))
     })
     .catch(logMmaError)
 

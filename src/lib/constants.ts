@@ -265,6 +265,17 @@ export const GEMINI_TEXT_PRICES: Record<string, { input: number; output: number 
   'gemini-3.7-flash': { input: 0.75, output: 3.75 },
 }
 
+/**
+ * Seedance's renders, by resolution, without and with a video among the inputs. Checked on 2026-11-28 on
+ * BytePlus's pricing page (online inference). Only a video that renders is billed.
+ */
+export const SEEDANCE_PRICES: Record<string, Record<AnimateResolution, { withoutVideo: number; withVideo: number }>> = {
+  'dreamina-seedance-2-5-260628': {
+    '720p': { withoutVideo: 10.7, withVideo: 6.4 },
+    '1080p': { withoutVideo: 11.7, withVideo: 7.0 },
+  },
+}
+
 /** ElevenLabs Scribe, in USD per hour of audio (batch transcription). Checked on 2026-11-26. */
 export const SCRIBE_PRICES: Record<string, { perHour: number }> = {
   scribe_v2: { perHour: 0.22 },

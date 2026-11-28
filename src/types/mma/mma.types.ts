@@ -553,8 +553,8 @@ export interface MmaSeo {
   /** `vision` when gpt-4o-mini wrote the sentence, `prompt` when it came from the cleaned prompt instead. */
   decidedBy: 'vision' | 'prompt' | 'template'
   trace: {
-    ratio: AspectRatio
-    medium: 'image'
+    ratio: AspectRatio | SeedanceRatio
+    medium: 'image' | 'video'
     source: string
     account: string
     platform: MmaPlatform
@@ -563,12 +563,13 @@ export interface MmaSeo {
     brand_line: string
     attribution: string
     ai_generated: true
-    duration_sec: null
+    /** A video's length; null for a picture. */
+    duration_sec: number | null
     generation_id: string
     digital_source_type: 'trainedAlgorithmicMedia'
   }
   schema: {
-    '@type': 'ImageObject'
+    '@type': 'ImageObject' | 'VideoObject'
     creator: { url: string; name: 'Mina'; '@type': 'Organization' }
     '@context': 'https://schema.org'
     keywords: string
@@ -678,8 +679,10 @@ export interface AnimateSpend {
   scribe: { model: string; seconds: number }[]
   /** Step 2's Vision and step 7's prompter. */
   claude: ClaudeUsage[]
-  /** Step 9's render, billed by Seedance's tokens. */
-  seedance: { model: string; completion_tokens: number }[]
+  /** The SEO writer's reading of step 7's prompt, for the video's `mg_meta.seo`. */
+  seo: MmaSpend['seo']
+  /** Step 9's render, billed by Seedance's tokens at its resolution's rate, lower with a video among the inputs. */
+  seedance: { model: string; completion_tokens: number; resolution: AnimateResolution; withVideo: boolean }[]
 }
 
 /** Today's dollar rate and last month's volume, refreshed by the cost-rates job. */
@@ -698,7 +701,7 @@ export interface CostProvider {
 
 /** `mg_cost_data` of a generation: what it cost, what it sold for, and the margins. */
 export interface MmaCostData {
-  provider: 'nanobanana' | 'openai' | `fingertips_${string}`
+  provider: 'nanobanana' | 'openai' | 'seedance' | `fingertips_${string}`
   fallbacks: string[]
   providers: CostProvider[]
   /** Null when nothing was sold: the matcha was refunded. */

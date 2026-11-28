@@ -11,6 +11,7 @@ import type {
   OpenAiChatUsage,
   StillLane,
   AnimateGenerationRequest,
+  AnimateSpend,
 } from '../../types/mma/mma.types.js'
 import {
   ANIMATE_LANE_PRICES,
@@ -23,6 +24,9 @@ import {
   STILL_GENERATION_COSTS,
   FINGERTIPS_FLAT_TOOLS,
   ANIMATE_DURATION_RANGE,
+  GEMINI_TEXT_PRICES,
+  SCRIBE_PRICES,
+  SEEDANCE_PRICES,
 } from '../constants.js'
 
 const PER_MILLION = 1_000_000
@@ -100,6 +104,17 @@ function geminiImageUsd(model: string, usage: GeminiUsage) {
 
 const calls = (count: number) => `${count} call${count === 1 ? '' : 's'} (real usage)`
 
+/** Every Claude call, one line per model. */
+function claudeProviders(usages: ClaudeUsage[]): CostProvider[] {
+  const byModel = new Map<string, { usd: number; count: number }>()
+  for (const usage of usages) {
+    const entry = byModel.get(usage.model) ?? { usd: 0, count: 0 }
+    byModel.set(usage.model, { usd: entry.usd + claudeUsd(usage), count: entry.count + 1 })
+  }
+
+  return [...byModel].map(([model, { usd, count }]) => ({ usd: round(usd), label: `Claude (${model})`, detail: calls(count), provider: 'claude' }))
+}
+
 //This method is returning the providers array that will be included in the `mg_cost_data` field of a generation. It calculates the cost of each provider 
 //and returns an array of providers with their respective costs.
 function costProviders(spend: MmaSpend): CostProvider[] {
@@ -114,14 +129,7 @@ function costProviders(spend: MmaSpend): CostProvider[] {
     providers.push({ usd: round(image.usd), label: `Fingertips (${image.tool})`, detail: '', provider: `fingertips_${image.tool}` })
   }
 
-  const byModel = new Map<string, { usd: number; count: number }>()
-  for (const usage of spend.claude) {
-    const entry = byModel.get(usage.model) ?? { usd: 0, count: 0 }
-    byModel.set(usage.model, { usd: entry.usd + claudeUsd(usage), count: entry.count + 1 })
-  }
-  for (const [model, { usd, count }] of byModel) {
-    providers.push({ usd: round(usd), label: `Claude (${model})`, detail: calls(count), provider: 'claude' })
-  }
+  providers.push(...claudeProviders(spend.claude))
 
   if (spend.seo) {
     providers.push({ usd: round(openAiChatUsd(spend.seo.model, spend.seo.usage)), label: `GPT (${spend.seo.model})`, detail: calls(1), provider: 'openai' })
@@ -130,18 +138,20 @@ function costProviders(spend: MmaSpend): CostProvider[] {
   return providers
 }
 
-//This method is Creating the field `mg_cost_data` for a generation, which calculates the cost of a generation the profit of a generation and many other things.
-export function costData(lane: StillLane, spend: MmaSpend, isCharged: boolean, rates: CostRates): MmaCostData {
-  const providers = costProviders(spend)
-  const imageProvider = spend.image ? providers[0] : undefined
-
-  const modelCost = imageProvider?.usd ?? 0
-  const mmaCost = round(providers.filter((entry) => entry !== imageProvider).reduce((sum, entry) => sum + entry.usd, 0))
+/**
+ * `mg_cost_data` from its providers, the engine's first when it ran (`modelProvider`): what it cost, what the
+ * `matchas` sold for, and the margins. Shared by Create and Animate.
+ */
+function costSummary(
+  provider: MmaCostData['provider'],
+  providers: CostProvider[],
+  modelProvider: CostProvider | undefined,
+  matchas: number,
+  rates: CostRates,
+): MmaCostData {
+  const modelCost = modelProvider?.usd ?? 0
+  const mmaCost = round(providers.filter((entry) => entry !== modelProvider).reduce((sum, entry) => sum + entry.usd, 0))
   const apiCost = round(modelCost + mmaCost)
-
-  // Vectorize and Remove Subject have their own price and provider; a lane's engine is priced by the lane.
-  const flat = spend.image?.engine === 'replicate' || spend.image?.engine === 'bria' ? spend.image : null
-  const matchas = isCharged ? (flat ? FINGERTIPS_FLAT_TOOLS[flat.tool]!.matchas : STILL_GENERATION_COSTS[lane]) : 0
   const unitPrice = round(MATCHA_GBP * rates.usdPerGbp)
   const bulkUnitPrice = round(MATCHA_BULK_GBP * rates.usdPerGbp)
   const sellPrice = round(unitPrice * matchas)
@@ -151,7 +161,7 @@ export function costData(lane: StillLane, spend: MmaSpend, isCharged: boolean, r
   const fixedOverhead = round(MMA_COSTS.fixedMonthlyTotalUsd / rates.generationsPerMonth)
 
   return {
-    provider: flat ? `fingertips_${flat.tool}` : lane === 'niche' ? 'nanobanana' : 'openai',
+    provider,
     fallbacks: [],
     providers,
     margin_pct: ratio(profit, sellPrice),
@@ -177,3 +187,44 @@ export function costData(lane: StillLane, spend: MmaSpend, isCharged: boolean, r
     profit_after_fixed_bulk_usd: round(profitBulk - fixedOverhead),
   }
 }
+
+//This method is Creating the field `mg_cost_data` for a generation, which calculates the cost of a generation the profit of a generation and many other things.
+export function costData(lane: StillLane, spend: MmaSpend, isCharged: boolean, rates: CostRates): MmaCostData {
+  const providers = costProviders(spend)
+  // Vectorize and Remove Subject have their own price and provider; a lane's engine is priced by the lane.
+  const flat = spend.image?.engine === 'replicate' || spend.image?.engine === 'bria' ? spend.image : null
+  const matchas = isCharged ? (flat ? FINGERTIPS_FLAT_TOOLS[flat.tool]!.matchas : STILL_GENERATION_COSTS[lane]) : 0
+  const provider = flat ? (`fingertips_${flat.tool}` as const) : lane === 'niche' ? 'nanobanana' : 'openai'
+
+  return costSummary(provider, providers, spend.image ? providers[0] : undefined, matchas, rates)
+}
+
+/**
+ * An Animate's `mg_cost_data`: Seedance as the engine, then the reads and the prompts around it (Gemini,
+ * Scribe, Claude) and the SEO writer. `matchas` is what was charged, 0 when it was refunded.
+ */
+export function animateCostData(spend: AnimateSpend, matchas: number, rates: CostRates): MmaCostData {
+  const providers: CostProvider[] = spend.seedance.map(({ model, completion_tokens, resolution, withVideo }) => {
+    const price = SEEDANCE_PRICES[model]![resolution]
+    const rate = withVideo ? price.withVideo : price.withoutVideo
+    return { usd: round((completion_tokens * rate) / PER_MILLION), label: `Seedance (${model})`, detail: `${resolution} video`, provider: 'seedance' }
+  })
+  const engine = providers[0]
+
+  for (const { model, usage } of spend.gemini) {
+    const price = GEMINI_TEXT_PRICES[model]!
+    const output = (usage.candidatesTokenCount ?? 0) + (usage.thoughtsTokenCount ?? 0)
+    const usd = ((usage.promptTokenCount ?? 0) * price.input + output * price.output) / PER_MILLION
+    providers.push({ usd: round(usd), label: `Gemini (${model})`, detail: calls(1), provider: 'gemini' })
+  }
+  for (const { model, seconds } of spend.scribe) {
+    providers.push({ usd: round((seconds / 3600) * SCRIBE_PRICES[model]!.perHour), label: `ElevenLabs Scribe (${model})`, detail: `${seconds}s of audio`, provider: 'elevenlabs' })
+  }
+  providers.push(...claudeProviders(spend.claude))
+  if (spend.seo) {
+    providers.push({ usd: round(openAiChatUsd(spend.seo.model, spend.seo.usage)), label: `GPT (${spend.seo.model})`, detail: calls(1), provider: 'openai' })
+  }
+
+  return costSummary('seedance', providers, engine, matchas, rates)
+}
+
