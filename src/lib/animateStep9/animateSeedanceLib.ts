@@ -83,6 +83,7 @@ export function seedanceBody(job: {
     resolution: job.resolution,
     generate_audio: job.generateAudio,
     watermark: false,
+    execution_expires_after: SEEDANCE.taskExpiresSeconds,
     safety_identifier: job.safetyIdentifier,
   }
 }

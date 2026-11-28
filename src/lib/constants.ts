@@ -102,14 +102,16 @@ export const ANIMATE_VISION = {
 export const ASPECT_SAFETY_TOLERANCE = 1.15
 
 /**
- * Animate's step 9: the Seedance 2.5 render. Its task is checked every `pollEveryMs` up to `maxPolls`
- * times (15 minutes); the asset library is waited for at most `libraryGateMs` before it; the prompt sent
- * (text, legend and negatives) must stay under `promptMaxChars`.
+ * Animate's step 9: the Seedance 2.5 render. Seedance expires a task not done within `taskExpiresSeconds`
+ * (30 minutes), so a render Mina stopped waiting for is never delivered and billed after its refund; its task
+ * is checked every `pollEveryMs` up to `maxPolls` times, a little longer than that. The asset library is
+ * waited for at most `libraryGateMs` before it; the prompt sent must stay under `promptMaxChars`.
  */
 export const SEEDANCE = {
   model: 'dreamina-seedance-2-5-260628',
+  taskExpiresSeconds: 1800,
   pollEveryMs: 10_000,
-  maxPolls: 90,
+  maxPolls: 190,
   libraryGateMs: 90_000,
   promptMaxChars: 14_000,
 } as const

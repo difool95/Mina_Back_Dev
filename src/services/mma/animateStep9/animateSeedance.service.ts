@@ -16,11 +16,15 @@ import { logMmaError } from '../mmaErrorLogger.service.js'
 
 type Registration = Awaited<ReturnType<typeof runAssetRegistration>>
 
-/** Waits for a task to end. A failed one throws Seedance's code; one still going after the polls throws a plain error. */
+/**
+ * Waits for a task to end. A failed or expired one throws Seedance's code; a check that fails (the network,
+ * a busy API) is only logged and tried again at the next poll, as the task goes on at Seedance meanwhile.
+ */
 async function waitForTask(id: string) {
   for (let polls = 0; polls < SEEDANCE.maxPolls; polls++) {
     await sleep(SEEDANCE.pollEveryMs)
-    const task = await getSeedanceTask(id)
+    const task = await getSeedanceTask(id).catch((checkError) => (logMmaError(checkError), null))
+    if (!task) continue
     if (task.status === 'succeeded') return task
     if (task.status !== 'queued' && task.status !== 'running') {
       throw new SeedanceError(`Seedance task ${task.status}: ${task.error?.message ?? 'no message'}`, task.error?.code ?? task.status)
