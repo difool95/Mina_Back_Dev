@@ -1,7 +1,7 @@
 import { env } from '../../../config/env.js'
 import { ARK_ASSETS } from '../../../lib/constants.js'
 import { stepTiming } from '../../../lib/date.js'
-import { arkImageUrl, videoPortraits } from '../../../lib/animateStep3/animateAssetRegistrationLib.js'
+import { arkImageUrl, silentVideoUrl, videoPortraits } from '../../../lib/animateStep3/animateAssetRegistrationLib.js'
 import type { ReferenceScanPayload, RegistrationBlocker, RegistrationItem } from '../../../types/mma/mma.types.js'
 import { registerArkAsset } from '../../thirdPartyClients/byteplus.client.js'
 import { supabase } from '../../thirdPartyClients/supabase.client.js'
@@ -16,7 +16,7 @@ type AssetType = keyof typeof ARK_ASSETS.groups
  * `updated_at` is refreshed: the daily sweep deletes rows unused for ARK_ASSET_EXPIRY_DAYS, with their asset.
  * Only logged when the cache cannot be read or written: the handle matters more.
  */
-async function assetHandle(ownerPassId: string, url: string, sentUrl: string, assetType: AssetType, name: string) {
+export async function assetHandle(ownerPassId: string, url: string, sentUrl: string, assetType: AssetType, name: string) {
   const { data: cached, error } = await supabase
     .from('byteplus_assets')
     .select('id, asset_uri')
@@ -88,17 +88,24 @@ export async function runAssetRegistration(passId: string, items: RegistrationIt
       }),
     ),
     Promise.all(
-      of('video').map(async ({ url, name }) => {
+      of('video').map(async ({ url, name, silentTwin }) => {
         const portraits = await Promise.all(
           videoPortraits(base, url, scanVideo).map(async (portrait) => ({
             ...portrait,
             ...(await register(portrait.url, portrait.url, 'Image', portrait.character)),
           })),
         )
-        const video = await register(url, url, 'Video', name)
+        const mutedUrl = silentTwin ? silentVideoUrl(base, url) : null
+        const [video, muted] = await Promise.all([
+          register(url, url, 'Video', name),
+          mutedUrl ? register(mutedUrl, mutedUrl, 'Video', `${name} (silent)`) : null,
+        ])
         return {
           video_url: url,
           video_uri: video.library_asset_id,
+          // Only for step 8: a twin Ark refuses is no blocker, the render just cannot heal its sound.
+          muted_video_url: mutedUrl,
+          muted_video_uri: muted?.library_asset_id ?? null,
           cached: video.cached,
           error: video.error,
           portraits,

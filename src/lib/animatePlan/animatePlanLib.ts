@@ -1,6 +1,5 @@
 import type {
   AnimateVisionPayload,
-  AspectRatio,
   ReferenceScanPayload,
   TimedUpload,
 } from '../../types/mma/mma.types.js'
@@ -37,7 +36,7 @@ function lipsyncSpeaker(startImage: string | null, manifest: Vision['asset_manif
 }
 
 /** Whether a `width` × `height` picture is too far from `ratio` to open a render of that shape. */
-export function aspectMismatch(width: number, height: number, ratio: AspectRatio) {
+export function aspectMismatch(width: number, height: number, ratio: string) {
   const [w, h] = ratio.split(':').map(Number)
   return Math.abs(Math.log(width / height) - Math.log(w! / h!)) > Math.log(ASPECT_SAFETY_TOLERANCE)
 }

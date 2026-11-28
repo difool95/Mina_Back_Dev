@@ -17,6 +17,7 @@ export const env = z
     ANTHROPIC_API_KEY: z.string().min(1),
     GEMINI_API_KEY: z.string().min(1),
     ELEVENLABS_API_KEY: z.string().min(1),
+    ARK_API_KEY: z.string().min(1),
     BYTEPLUS_ACCESS_KEY_ID: z.string().min(1),
     BYTEPLUS_SECRET_ACCESS_KEY: z.string().min(1),
     OPENAI_API_KEY: z.string().min(1),

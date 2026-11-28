@@ -101,6 +101,22 @@ export const ANIMATE_VISION = {
  */
 export const ASPECT_SAFETY_TOLERANCE = 1.15
 
+/**
+ * Animate's step 9: the Seedance 2.5 render. Its task is checked every `pollEveryMs` up to `maxPolls`
+ * times (15 minutes); the asset library is waited for at most `libraryGateMs` before it; the prompt sent
+ * (text, legend and negatives) must stay under `promptMaxChars`.
+ */
+export const SEEDANCE = {
+  model: 'dreamina-seedance-2-5-260628',
+  pollEveryMs: 10_000,
+  maxPolls: 90,
+  libraryGateMs: 90_000,
+  promptMaxChars: 14_000,
+} as const
+
+/** The ratios Seedance 2.5 renders: the studio's 2:3 and 3:2 are not among them. */
+export const SEEDANCE_RATIOS = ['16:9', '4:3', '1:1', '3:4', '9:16', '21:9'] as const
+
 /** What Seedance 2.5 takes in one render: 50 reference materials in all, at most 30 of them images. */
 export const SEEDANCE_REFERENCE_LIMITS = { materials: 50, images: 30 } as const
 
@@ -275,6 +291,9 @@ export const EXCHANGE_RATES_URL = 'https://open.er-api.com/v6/latest/GBP'
 
 /** The R2 folder MMA's generated stills go in. */
 export const R2_STILLS_PREFIX = 'mma/still'
+
+/** The R2 folder Animate's rendered videos go in. */
+export const R2_VIDEOS_PREFIX = 'mma/video'
 
 /** The R2 folder the edit tools' pictures go in, one folder per tool (`fingertips/tweak/…`). */
 export const R2_FINGERTIPS_PREFIX = 'fingertips'

@@ -6,8 +6,10 @@ import type {
   KnowledgeDoc,
   MotionPrompterAnswer,
   ReferenceScanPayload,
+  SeedanceRatio,
 } from '../../types/mma/mma.types.js'
 import type { referenceSelection } from '../animateStep5/animateReferenceSelectionLib.js'
+import { SEEDANCE_RATIOS } from '../constants.js'
 import { cdnImage } from '../mmaStep1/mmaCreateAssetsLib.js'
 import { knowledgeBlocks, verifyReceipt } from '../mmaStep3/mmaStillPrompterLib.js'
 
@@ -242,21 +244,32 @@ function flowDescription(flow: string, route: string | null, hasStart: boolean, 
   return decision?.use_audio && decision.kind !== 'script' && audio ? `${base} ${overlayDescription(decision.kind, audio)}` : base
 }
 
-/** The studio's ratios, which Seedance renders. */
-const RATIOS: AspectRatio[] = ['9:16', '16:9', '3:4', '4:3', '2:3', '3:2', '1:1']
-
-/** The ratio closest to a `width` × `height` frame, compared on a log scale so 2:1 and 1:2 are as far from 1:1. */
-export function nearestRatio(width: number, height: number) {
-  const shape = (ratio: AspectRatio) => {
+/** The Seedance ratio closest to a `width` × `height` frame, compared on a log scale so 2:1 and 1:2 are as far from 1:1. */
+export function nearestRatio(width: number, height: number): SeedanceRatio {
+  const shape = (ratio: SeedanceRatio) => {
     const [w, h] = ratio.split(':').map(Number)
     return Math.abs(Math.log(w! / h!) - Math.log(width / height))
   }
 
-  return RATIOS.reduce((best, ratio) => (shape(ratio) < shape(best) ? ratio : best))
+  return SEEDANCE_RATIOS.reduce((best, ratio) => (shape(ratio) < shape(best) ? ratio : best))
 }
 
+/** A studio ratio as Seedance renders it: 2:3 becomes 3:4, 3:2 becomes 4:3, the others stay. */
+export function toSeedanceRatio(ratio: AspectRatio) {
+  const [width, height] = ratio.split(':').map(Number)
+  return nearestRatio(width!, height!)
+}
+
+/**
+ * Every `@Image N` of `text` renumbered as `renumbered` says; the tag of an image that no longer rides
+ * becomes its name from `names`. Shared by step 7 (references the prompter dropped) and step 9 (pictures
+ * the library refused).
+ */
+export const renumberImageTags = (text: string, renumbered: Map<string, string>, names: Map<string, string>) =>
+  text.replace(/@Image \d+/g, (tag) => renumbered.get(tag) ?? names.get(tag) ?? tag)
+
 /** How a ratio is held: taller than wide, wider than tall, or square. */
-export function orientationOf(ratio: AspectRatio) {
+export function orientationOf(ratio: string) {
   const [width, height] = ratio.split(':').map(Number)
   if (width === height) return 'square'
 
@@ -348,7 +361,7 @@ function routeSentence(hasVideo: boolean, route: string | null, hasStart: boolea
  * one route sentence. Only the {placeholders} of the template are filled.
  */
 export function motionNotes(job: {
-  aspectRatio: AspectRatio | null
+  aspectRatio: SeedanceRatio | null
   hasVideo: boolean
   route: string | null
   hasStart: boolean
@@ -382,7 +395,7 @@ export function motionPrompterInput(job: {
   route: string | null
   audioMode: string
   durationSeconds: number
-  aspectRatio: AspectRatio | null
+  aspectRatio: SeedanceRatio | null
   images: MotionImage[]
   vision: Vision
   scan: Scan | null
@@ -469,13 +482,14 @@ export function motionPrompterOutput(answer: MotionPrompterAnswer, images: Motio
   const notes = new Map((answer.reference_notes ?? []).map((note) => [note.ref, note]))
   const kept = images.filter((image) => image.label !== 'REFERENCE' || notes.get(image.ref)?.use_in_render !== false)
   const renumbered = new Map(kept.map((image, i) => [image.ref, `@Image ${i + 1}`]))
-  const remap = (text: string) =>
-    text.replace(/@Image \d+/g, (tag) => renumbered.get(tag) ?? images.find((image) => image.ref === tag)?.name ?? tag)
+  const names = new Map(images.map((image) => [image.ref, image.name]))
+  const remap = (text: string) => renumberImageTags(text, renumbered, names)
 
   const references = kept.map((image) => ({
     ref: renumbered.get(image.ref)!,
     url: image.url,
     role: image.label,
+    name: image.name,
     note: remap(notes.get(image.ref)?.note || image.note),
     needs_asset: image.needs_asset,
   }))

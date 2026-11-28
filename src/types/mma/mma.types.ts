@@ -2,6 +2,7 @@ import type { FingertipsTool } from '../fingertips.types.js'
 
 import type { audioScan, videoScan } from '../../lib/animateStep1/animateReferenceScanLib.js'
 import type { visionOutput } from '../../lib/animateStep2/animateVisionLib.js'
+import type { SEEDANCE_RATIOS } from '../../lib/constants.js'
 import type { PickedBrandMemoryPictures } from '../brandMemory.types.js'
 
 /** Where the output is meant to go, read off the ratio the user picked in the studio. */
@@ -646,6 +647,20 @@ export interface RegistrationItem {
   url: string
   name: string
   mediaType: 'image' | 'video' | 'audio'
+  /** A video whose render keeps its own sound also registers its silent twin, for step 8's retry. */
+  silentTwin?: boolean
+}
+
+/** A ratio Seedance 2.5 renders. */
+export type SeedanceRatio = (typeof SEEDANCE_RATIOS)[number]
+
+/** A Seedance video task, as its retrieve endpoint returns it. */
+export interface SeedanceTask {
+  id: string
+  status: 'queued' | 'running' | 'cancelled' | 'succeeded' | 'failed' | 'expired'
+  content?: { video_url: string }
+  error?: { code: string; message: string } | null
+  usage?: { completion_tokens: number; total_tokens: number }
 }
 
 /** A file Ark could not register: Seedance will refuse it, so step 9 does not render with it. */
@@ -661,8 +676,10 @@ export interface AnimateSpend {
   gemini: { model: string; usage: GeminiUsage }[]
   /** Step 1's Scribe transcript, billed by the audio's length. */
   scribe: { model: string; seconds: number }[]
-  /** Step 2's Vision. */
+  /** Step 2's Vision and step 7's prompter. */
   claude: ClaudeUsage[]
+  /** Step 9's render, billed by Seedance's tokens. */
+  seedance: { model: string; completion_tokens: number }[]
 }
 
 /** Today's dollar rate and last month's volume, refreshed by the cost-rates job. */

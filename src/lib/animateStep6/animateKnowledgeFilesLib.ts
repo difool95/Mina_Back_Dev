@@ -7,7 +7,7 @@ type Vision = NonNullable<AnimateVisionPayload['output']>
  * afterwards, sound off, the source video's own sound, or sound Seedance makes from the brief.
  * An uploaded music or ambience the brief does not ask for counts as no audio file.
  */
-function audioMode(hasVideo: boolean, isSoundOn: boolean, audio: Vision['audio_decision']) {
+export function audioMode(hasVideo: boolean, isSoundOn: boolean, audio: Vision['audio_decision']) {
   if (audio?.kind === 'script') return 'script_voice'
   if (audio?.use_audio) return `${audio.kind}_overlay`
   if (!isSoundOn) return 'muted'

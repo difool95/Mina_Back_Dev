@@ -5,20 +5,30 @@ import { ARK_ASSETS } from '../constants.js'
 /**
  * The files Ark must know before Seedance accepts them: every asset step 2 marked `library_required`
  * (a picture showing a person, a video with someone in it or unread) and a voice script, which rides
- * as `@Audio 1`. Music and ambience are never sent to Seedance, so never registered.
+ * as `@Audio 1`. Music and ambience are never sent to Seedance, so never registered. A video whose render
+ * keeps its own sound (`silentTwin`) also gets its silent twin registered, for step 8's retry.
  */
-export function registrationItems(manifest: NonNullable<AnimateVisionPayload['output']>['asset_manifest'], scriptUrl: string | null) {
+export function registrationItems(
+  manifest: NonNullable<AnimateVisionPayload['output']>['asset_manifest'],
+  scriptUrl: string | null,
+  silentTwin: boolean,
+) {
   const items: RegistrationItem[] = manifest
     .filter((asset) => asset.library_required)
     .map((asset) => ({
       url: asset.url,
       name: asset.name || asset.asset_id,
       mediaType: asset.origin === 'source_video' ? 'video' : 'image',
+      ...(asset.origin === 'source_video' && silentTwin && { silentTwin }),
     }))
   if (scriptUrl) items.push({ url: scriptUrl, name: 'Voice script', mediaType: 'audio' })
 
   return items
 }
+
+/** An R2 video without its sound track, cut by Cloudflare from the file: no ffmpeg needed. */
+export const silentVideoUrl = (publicBaseUrl: string, url: string) =>
+  `${publicBaseUrl}/cdn-cgi/media/mode=video,audio=false/${url.slice(publicBaseUrl.length + 1)}`
 
 /** A picture as Ark receives it: Cloudflare's PNG copy, at most 2160 px on its long side. */
 export const arkImageUrl = (publicBaseUrl: string, url: string) =>

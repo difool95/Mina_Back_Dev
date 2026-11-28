@@ -1,12 +1,13 @@
 import { randomUUID } from 'node:crypto'
 
-import { ANIMATE_READER, SCRIBE, STILL_GENERATION_COSTS, STILL_RENDERERS } from '../../lib/constants.js'
+import { ANIMATE_READER, SCRIBE, SEEDANCE, STILL_GENERATION_COSTS, STILL_RENDERERS } from '../../lib/constants.js'
 import { canBeBrandMemory } from '../../lib/brandMemory/brandMemoryLib.js'
+import { stepTiming } from '../../lib/date.js'
 import { animatePlan, aspectMismatch } from '../../lib/animatePlan/animatePlanLib.js'
 import { registrationItems } from '../../lib/animateStep3/animateAssetRegistrationLib.js'
 import { directorVideoRoute } from '../../lib/animateStep4/animateVideoRouterLib.js'
 import { referenceSelection } from '../../lib/animateStep5/animateReferenceSelectionLib.js'
-import { animateKnowledgeFacts } from '../../lib/animateStep6/animateKnowledgeFilesLib.js'
+import { animateKnowledgeFacts, audioMode } from '../../lib/animateStep6/animateKnowledgeFilesLib.js'
 import { animateCost, costData } from '../../lib/mmaCost/mmaCostLib.js'
 import { plainImage } from '../../lib/mmaStep1/mmaCreateAssetsLib.js'
 import { stillMmaVars } from '../../lib/mmaVars/mmaVarsLib.js'
@@ -31,8 +32,9 @@ import { runAssetRegistration } from './animateStep3/animateAssetRegistration.se
 import { runCreateAssetIntelligence } from './mmaStep1/mmaCreateAssets.service.js'
 import { routeKnowledge, runKnowledgeFiles } from './mmaStep2/mmaKnowledgeFiles.service.js'
 import { runMotionPrompter } from './animateStep7/animateMotionPrompter.service.js'
+import { runSeedanceRender } from './animateStep9/animateSeedance.service.js'
 import { imageSize } from './mmaUploads.service.js'
-import { nearestRatio } from '../../lib/animateStep7/animateMotionPrompterLib.js'
+import { nearestRatio, toSeedanceRatio } from '../../lib/animateStep7/animateMotionPrompterLib.js'
 import { runStillPrompter } from './mmaStep3/mmaStillPrompter.service.js'
 import { runGptImage, runNanoBanana } from './mmaStep4/mmaStillGenerate.service.js'
 import { supabase } from '../../services/thirdPartyClients/supabase.client.js'
@@ -376,7 +378,7 @@ export async function startStillGeneration(
 
 /**
  * The MMA steps of an Animate, each fed by the one before, as `runStillPipeline`
- * does for a still. A step is numbered only when it runs. Steps 1 to 7 are written yet, and the plan
+ * does for a still. A step is numbered only when it runs. Steps 1 to 9 are written, and the plan
  * decided right after step 2.
  */
 async function runAnimatePipeline(
@@ -419,8 +421,9 @@ async function runAnimatePipeline(
   // the run: a voice with no face to speak it goes to Seedance as text + audio.
   let plan = animatePlan(request.images, video, vision.output, scan?.video ?? null, false)
 
-  // The shape Seedance renders: the user's ratio pill, or on a video job the source's own, when measured.
-  const renderRatio = !video ? request.aspectRatio : video.width && video.height ? nearestRatio(video.width, video.height) : null
+  // The shape Seedance renders: the user's ratio pill (as the nearest ratio Seedance has), or on a video job
+  // the source's own, when measured.
+  const renderRatio = !video ? toSeedanceRatio(request.aspectRatio) : video.width && video.height ? nearestRatio(video.width, video.height) : null
   // Aspect safety: a literal first frame must have the render's shape, or the pill would crop it. A lip-sync
   // face is a reference to Seedance, not a first frame. An image that cannot be measured keeps its role.
   if (plan.start_image_url && plan.flow !== 'seedance_lipsync' && renderRatio) {
@@ -429,15 +432,22 @@ async function runAnimatePipeline(
       plan = animatePlan(request.images, video, vision.output, scan?.video ?? null, true)
     }
   }
-  // Step 3 runs beside the steps after it, numbered now and written when it ends: only step 9 will
-  // wait for it, before the render. A voice script rides as @Audio 1, so it is registered too.
-  const items = registrationItems(vision.output.asset_manifest, vision.output.audio_decision?.kind === 'script' ? audio!.url : null)
-  if (items.length) {
-    const registrationNo = ++stepNo
-    runAssetRegistration(passId, items, scan?.video ?? null)
-      .then((registration) => insertStep(passId, generationId, registrationNo, 'asset_library_registration', registration))
-      .catch(logMmaError)
-  }
+  // Step 3 runs beside the steps after it, numbered now and written when it ends: only step 9 waits for
+  // it, before the render. A voice script rides as @Audio 1, so it is registered too; a video whose render
+  // keeps its own sound also registers its silent twin, for step 8.
+  const decision = vision.output.audio_decision
+  const soundMode = audioMode(!!video, request.isSoundOn, decision)
+  const keepsOwnSound = !!video && (soundMode === 'preserve_source' || (plan.audioOverlay && decision?.mix === 'under'))
+  const items = registrationItems(vision.output.asset_manifest, decision?.kind === 'script' ? audio!.url : null, keepsOwnSound)
+  const registrationNo = items.length ? ++stepNo : 0
+  const registration = items.length
+    ? runAssetRegistration(passId, items, scan?.video ?? null)
+        .then(async (result) => {
+          await insertStep(passId, generationId, registrationNo, 'asset_library_registration', result).catch(logMmaError)
+          return result
+        })
+        .catch((error) => (logMmaError(error), null))
+    : Promise.resolve(null)
 
   // A video with a voice script is always edited: the router only runs for the other video jobs.
   let routing = null
@@ -501,11 +511,68 @@ async function runAnimatePipeline(
   if (!motion.output) return fail('gpt_motion_one_shot_failed', motion.error)
 
   const { motion_prompt, negative_prompt, debug: _debug, ...intelligence } = motion.output
+  const prompted = {
+    ...vars,
+    prompts: { motion_prompt, gpt_negative_prompt: negative_prompt },
+    meta: { ...vars.meta, prompter_intelligence: intelligence },
+  }
+  await updateGeneration(generationId, { mg_mma_vars: prompted }).catch(logMmaError)
+
+  await markStatus(generationId, 'generating')
+  // Sound off, or music laid on afterwards over a render that does not keep the video's own sound: a silent render.
+  const generateAudio = soundMode !== 'muted' && (!plan.audioOverlay || keepsOwnSound)
+  const render = await runSeedanceRender({
+    passId,
+    generationId,
+    flow: plan.flow,
+    route: routing?.output.route ?? (plan.flow === 'seedance_video_voice' ? 'video_edit' : null),
+    references: motion.output.references,
+    motionPrompt: motion_prompt,
+    negativePrompt: negative_prompt,
+    video,
+    videoNeedsAsset: vision.output.asset_manifest.some((asset) => asset.origin === 'source_video' && asset.library_required),
+    scriptUrl: decision?.kind === 'script' ? audio!.url : null,
+    audioMode: soundMode,
+    generateAudio,
+    ratio: renderRatio,
+    // Seedance takes whole seconds from 4 to 30: a lip-sync lasts as long as its voice.
+    durationSeconds: plan.flow === 'seedance_lipsync' ? Math.min(30, Math.max(4, Math.round(audio!.seconds))) : request.durationSeconds,
+    resolution: request.resolution,
+    lane: request.lane,
+    registration,
+  })
+  if (render.usage) spend.seedance.push({ model: SEEDANCE.model, completion_tokens: render.usage.completion_tokens })
+  await insertStep(passId, generationId, ++stepNo, render.stepType, render.payload)
+
+  // Step 8: the video's own sound was refused and the silent twin rendered instead.
+  if (render.audioDegrade && render.videoUrl) {
+    const degrade = {
+      error: 'The provider refused the audio during rendering — the video re-rendered without sound using the muted source-video twin',
+      status: 'healed',
+      timing: stepTiming(new Date()),
+    }
+    await insertStep(passId, generationId, ++stepNo, 'audio_ref_degrade', degrade)
+  }
+
+  if (!render.videoUrl) return fail(render.code ?? `${render.stepType}_failed`, render.payload.error)
+
+  // The video exists by now, so a failed update here is only logged: no refund.
   await updateGeneration(generationId, {
+    mg_status: 'done',
+    mg_mma_status: 'done',
+    mg_prompt: motion_prompt,
+    mg_output_url: render.videoUrl,
     mg_mma_vars: {
-      ...vars,
-      prompts: { motion_prompt, gpt_negative_prompt: negative_prompt },
-      meta: { ...vars.meta, prompter_intelligence: intelligence },
+      ...prompted,
+      outputs: {
+        seedance_prediction_id: render.taskIds.at(-1),
+        seedance_tasks: render.taskIds,
+        seedance_video_url: render.videoUrl,
+      },
+      meta: {
+        ...prompted.meta,
+        ...(render.audioDegrade && { audio_degrade: true, mina_notice: 'Your video finished without its original sound.' }),
+      },
     },
   }).catch(logMmaError)
 }
@@ -530,7 +597,7 @@ export async function startAnimateGeneration(
 
   // Started without waiting, like a still's: anything thrown is logged, the matcha refunded and the generation marked failed.
   // Every paid call is added to `spend` as it returns, for the generation's `mg_cost_data`.
-  const spend: AnimateSpend = { gemini: [], scribe: [], claude: [] }
+  const spend: AnimateSpend = { gemini: [], scribe: [], claude: [], seedance: [] }
   runAnimatePipeline(passId, generationId, sessionId, request, cost, spend)
     .catch((error) => {
       logMmaError(error)
