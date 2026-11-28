@@ -10,6 +10,7 @@ import type {
   MmaSpend,
   OpenAiChatUsage,
   StillLane,
+  AnimateGenerationRequest,
 } from '../../types/mma/mma.types.js'
 import {
   ANIMATE_LANE_PRICES,
@@ -21,9 +22,22 @@ import {
   OPENAI_CHAT_PRICES,
   STILL_GENERATION_COSTS,
   FINGERTIPS_FLAT_TOOLS,
+  ANIMATE_DURATION_RANGE,
 } from '../constants.js'
 
 const PER_MILLION = 1_000_000
+
+/**
+ * The seconds an Animate renders, and is charged for: an attached video's length, else an attached audio's,
+ * rounded up and kept within range (the render keeps a source video's length and a voice's), else the
+ * duration the user picked. Same rule as the studio's locked duration pill.
+ */
+export function animateSeconds(request: Pick<AnimateGenerationRequest, 'videos' | 'audios' | 'durationSeconds'>) {
+  const media = request.videos[0] ?? request.audios[0]
+  return media
+    ? Math.min(ANIMATE_DURATION_RANGE.max, Math.max(ANIMATE_DURATION_RANGE.min, Math.ceil(media.seconds)))
+    : request.durationSeconds
+}
 
 /** The matchas an Animate costs: `seconds` at the lane's rate for `resolution`, less that duration's discount. */
 export function animateCost(lane: AnimateLane, resolution: AnimateResolution, seconds: number) {

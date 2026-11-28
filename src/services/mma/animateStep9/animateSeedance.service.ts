@@ -106,6 +106,7 @@ export async function runSeedanceRender(job: {
       }),
       images: riding.map((reference) => ({ url: handles.get(reference.url) ?? reference.url, role: reference.role })),
       video: video ?? null,
+      isEdit: job.route === 'video_edit',
       audio: job.scriptUrl && (handles.get(job.scriptUrl) ?? job.scriptUrl),
       ratio: job.ratio,
       durationSeconds: job.durationSeconds,

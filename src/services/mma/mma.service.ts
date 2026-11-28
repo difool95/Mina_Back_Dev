@@ -8,7 +8,7 @@ import { registrationItems } from '../../lib/animateStep3/animateAssetRegistrati
 import { directorVideoRoute } from '../../lib/animateStep4/animateVideoRouterLib.js'
 import { referenceSelection } from '../../lib/animateStep5/animateReferenceSelectionLib.js'
 import { animateKnowledgeFacts, audioMode } from '../../lib/animateStep6/animateKnowledgeFilesLib.js'
-import { animateCost, costData } from '../../lib/mmaCost/mmaCostLib.js'
+import { animateCost, animateSeconds, costData } from '../../lib/mmaCost/mmaCostLib.js'
 import { plainImage } from '../../lib/mmaStep1/mmaCreateAssetsLib.js'
 import { stillMmaVars } from '../../lib/mmaVars/mmaVarsLib.js'
 import type {
@@ -535,8 +535,8 @@ async function runAnimatePipeline(
     audioMode: soundMode,
     generateAudio,
     ratio: renderRatio,
-    // Seedance takes whole seconds from 4 to 30: a lip-sync lasts as long as its voice.
-    durationSeconds: plan.flow === 'seedance_lipsync' ? Math.min(30, Math.max(4, Math.round(audio!.seconds))) : request.durationSeconds,
+    // Already the audio's length, rounded up, when an audio is attached (`animateSeconds`).
+    durationSeconds: request.durationSeconds,
     resolution: request.resolution,
     lane: request.lane,
     registration,
@@ -579,12 +579,14 @@ async function runAnimatePipeline(
 
 /**
  * Starts an Animate (video) generation: its rows and charge (`openGeneration`),
- * priced on the server from the lane, resolution and duration the user set, then its MMA steps.
+ * priced on the server from the lane, resolution and the length it will have, then its MMA steps.
  */
 export async function startAnimateGeneration(
   userId: string,
-  request: AnimateGenerationRequest,
+  picked: AnimateGenerationRequest,
 ): Promise<StillGenerationResult> {
+  // Charged and rendered for the length the video will really have, whatever the request's pill said.
+  const request = { ...picked, durationSeconds: animateSeconds(picked) }
   const cost = animateCost(request.lane, request.resolution, request.durationSeconds)
   const { passId, generationId, sessionId, credits } = await openGeneration(userId, request, {
     cost,

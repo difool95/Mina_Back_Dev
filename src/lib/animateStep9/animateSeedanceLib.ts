@@ -51,13 +51,15 @@ export function seedanceText(job: {
 /**
  * The create-task request. Seedance's modes cannot be mixed: with only a start (and end) frame it is
  * first-frame image-to-video (the ratio then follows that image); with references, a video or a voice,
- * every image is a reference image, the start frame first. A video job keeps the source's shape and
- * length (`adaptive`, `-1`); any other job takes the render ratio and its seconds.
+ * every image is a reference image, the start frame first. A video job keeps the source's shape
+ * (`adaptive`); an edit must also send `-1` (Seedance keeps the source's length), while motion control and
+ * every other job send their seconds, which on a video job are already the video's length.
  */
 export function seedanceBody(job: {
   text: string
   images: { url: string; role: string }[]
   video: string | null
+  isEdit: boolean
   audio: string | null
   ratio: SeedanceRatio | null
   durationSeconds: number
@@ -77,7 +79,7 @@ export function seedanceBody(job: {
       ...(job.audio ? [{ type: 'audio_url', audio_url: { url: job.audio }, role: 'reference_audio' }] : []),
     ],
     ratio: job.video || firstFrameMode || !job.ratio ? 'adaptive' : job.ratio,
-    duration: job.video ? -1 : job.durationSeconds,
+    duration: job.isEdit ? -1 : job.durationSeconds,
     resolution: job.resolution,
     generate_audio: job.generateAudio,
     watermark: false,
