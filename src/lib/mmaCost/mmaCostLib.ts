@@ -49,6 +49,27 @@ export function animateCost(lane: AnimateLane, resolution: AnimateResolution, se
   return seconds * perSecond * (1 - (discounts[seconds] ?? 0))
 }
 
+/**
+ * An Animate's `mg_mma_vars.meta.billing`, as the old system kept it: what was charged and how, e.g.
+ * "10s x 1 matchas/s = 10, -10% = 9". The resolution was its `kling_mode`.
+ */
+export function animateBilling(lane: AnimateLane, resolution: AnimateResolution, seconds: number, flow: string) {
+  const { perSecond, discounts } = ANIMATE_LANE_PRICES[lane][resolution]
+  const base = seconds * perSecond
+  const matchas = animateCost(lane, resolution, seconds)
+  const discount = discounts[seconds] ? `, -${discounts[seconds]! * 100}% = ${matchas}` : ''
+
+  return {
+    flow,
+    rate: perSecond,
+    formula: `${seconds}s x ${perSecond} matchas/s = ${base}${discount}`,
+    matchas,
+    resolution,
+    video_lane: lane,
+    duration_sec: seconds,
+  }
+}
+
 /** Dollars to five decimals, as `mg_cost_data` stores them. */
 const round = (usd: number) => Math.round(usd * 100_000) / 100_000
 

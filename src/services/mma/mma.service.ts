@@ -8,7 +8,7 @@ import { registrationItems } from '../../lib/animateStep3/animateAssetRegistrati
 import { directorVideoRoute } from '../../lib/animateStep4/animateVideoRouterLib.js'
 import { referenceSelection } from '../../lib/animateStep5/animateReferenceSelectionLib.js'
 import { animateKnowledgeFacts, audioMode } from '../../lib/animateStep6/animateKnowledgeFilesLib.js'
-import { animateCost, animateCostData, animateSeconds, costData } from '../../lib/mmaCost/mmaCostLib.js'
+import { animateBilling, animateCost, animateCostData, animateSeconds, costData } from '../../lib/mmaCost/mmaCostLib.js'
 import { plainImage } from '../../lib/mmaStep1/mmaCreateAssetsLib.js'
 import { stillMmaVars } from '../../lib/mmaVars/mmaVarsLib.js'
 import type {
@@ -483,6 +483,7 @@ async function runAnimatePipeline(
     },
     meta: {
       flow: plan.flow,
+      billing: animateBilling(request.lane, request.resolution, request.durationSeconds, plan.flow),
       frame_role_decision: dropped
         ? { ...plan.frame_role_decision, firstFrame: null, decidedBy: routing!.output.decided_by }
         : plan.frame_role_decision,
