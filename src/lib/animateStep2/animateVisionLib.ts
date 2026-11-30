@@ -1,5 +1,6 @@
 import type Anthropic from '@anthropic-ai/sdk'
 
+import type { BrandMemoryCategory, PickedBrandMemoryPictures } from '../../types/brandMemory.types.js'
 import type { AnimateVisionAnswer, ReferenceScanPayload, TimedUpload } from '../../types/mma/mma.types.js'
 import { ANIMATE_VISION, MMA_IMAGE_WIDTH } from '../constants.js'
 import { cdnImage } from '../mmaStep1/mmaCreateAssetsLib.js'
@@ -203,11 +204,21 @@ index 0. When they would disagree, the asset id is the one that counts.`
 export const videoFrame = (publicBaseUrl: string, url: string, second: number) =>
   `${publicBaseUrl}/cdn-cgi/media/mode=frame,time=${second}s,width=${MMA_IMAGE_WIDTH},format=jpg/${url.slice(publicBaseUrl.length + 1)}`
 
+/** The asset type a brand memory's pictures start as, from its category; Vision may still correct it. */
+const MEMORY_SEMANTIC_TYPES: Record<BrandMemoryCategory, string> = {
+  logo: 'logo',
+  illustration: 'design',
+  model: 'person',
+  product: 'product',
+}
+
 /**
  * The asset manifest Vision is shown before it reads anything: every image in the upload row's order
- * (its frame index), then the source video. Animate has no pills, so every type starts as other_reference.
+ * (its frame index), then the brand memories' pictures, then the source video. Animate has no pills, so
+ * every upload starts as other_reference. A brand memory picture is always a reference, never a frame,
+ * so it has no frame index, and it keeps its memory's name and the type of its category.
  */
-export function visionManifest(images: string[], video: TimedUpload | undefined) {
+export function visionManifest(images: string[], video: TimedUpload | undefined, brandMemories: PickedBrandMemoryPictures[]) {
   const items = images.map((url, i) => ({
     asset_id: `asset_${i + 1}`,
     url,
@@ -219,9 +230,24 @@ export function visionManifest(images: string[], video: TimedUpload | undefined)
     frame_index: i as number | undefined,
     reference_locked: false,
   }))
+  for (const memory of brandMemories) {
+    for (const url of memory.images) {
+      items.push({
+        asset_id: `asset_${items.length + 1}`,
+        url,
+        origin: 'memory',
+        semantic_type: MEMORY_SEMANTIC_TYPES[memory.category],
+        video_role: 'reference',
+        name: memory.name,
+        description: '',
+        frame_index: undefined,
+        reference_locked: true,
+      })
+    }
+  }
   if (video) {
     items.push({
-      asset_id: `asset_${images.length + 1}`,
+      asset_id: `asset_${items.length + 1}`,
       url: video.url,
       origin: 'source_video',
       semantic_type: 'other_reference',
@@ -262,7 +288,7 @@ export function visionIntro(brief: string, manifest: Manifest, hasVideo: boolean
   return [
     `USER BRIEF:\n${brief.slice(0, ANIMATE_VISION.briefMaxChars) || '(empty)'}`,
     `FRAME COUNT: ${frameCount}`,
-    // Animate has no pinned frames and no Memory or person-slot images yet.
+    // Animate has no pinned frames and no person-slot images yet; its Memory images are never frames, so not frame-locked.
     'USER PINNED FRAME INDEXES (law): none',
     'REFERENCE-LOCKED FRAME INDEXES (law): none',
     `SOURCE VIDEO: ${hasVideo ? 'attached' : 'none'}`,
@@ -301,7 +327,9 @@ export function visionContent(
   const labeled = manifest
     .filter((item) => item.origin !== 'source_video')
     .map((item) => ({
-      label: `ASSET ${item.asset_id} · current slot classification=${item.semantic_type} · origin=${item.origin} · FRAME INDEX=${item.frame_index}`,
+      label: `ASSET ${item.asset_id} · current slot classification=${item.semantic_type} · origin=${item.origin} · ${
+        item.frame_index === undefined ? `Memory identity "${item.name}", reference only, NOT A FRAME` : `FRAME INDEX=${item.frame_index}`
+      }`,
       url: cdnImage(publicBaseUrl, item.url, 'scene'),
     }))
   if (openingFrame) {
@@ -448,8 +476,13 @@ export function visionOutput(
     Number.isInteger(value) && (value as number) >= 0 && (value as number) < frameCount ? (value as number) : null
   const frames = answer?.frame_decision
   // The asset id Claude names wins over its frame index: the two numberings are easy to mix up.
-  const frameOf = (assetId: unknown, index: unknown) =>
-    manifest.find((item) => item.asset_id === assetId)?.frame_index ?? frameIndex(index)
+  // A brand memory picture is never a frame, so naming one picks no frame at all.
+  const frameOf = (assetId: unknown, index: unknown) => {
+    const named = manifest.find((item) => item.asset_id === assetId)
+    if (named?.origin === 'memory') return null
+
+    return named?.frame_index ?? frameIndex(index)
+  }
   const openerIntent = oneOf(frames?.opener_intent, ['wants_uploaded_opener', 'forbids_uploaded_opener'], 'unspecified')
 
   return {
@@ -465,9 +498,10 @@ export function visionOutput(
         semantic_type: oneOf(
           read?.semantic_type,
           ['person', 'product', 'logo', 'design', 'scene', 'style', 'other_reference'],
-          'other_reference',
+          item.semantic_type,
         ),
-        name: read?.name ?? '',
+        // A brand memory keeps its own name, the one the brief calls it by.
+        name: item.name || (read?.name ?? ''),
         description: read?.description ?? '',
         has_person: hasPerson,
         has_face: read?.has_face === true,

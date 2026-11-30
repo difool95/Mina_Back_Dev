@@ -74,6 +74,8 @@ export interface AnimateGenerationRequest {
   images: string[]
   videos: TimedUpload[]
   audios: TimedUpload[]
+  /** The ticked brand memories, in the "Using" pill's order: references only, never a frame. */
+  brandMemories: PickedBrandMemoryPictures[]
   ip: string
   userAgent: string
 }
@@ -828,7 +830,13 @@ export interface AnimateVisionAnswer {
 /** `mg_payload` of Animate's step 2 (`mina_animate_vision`). */
 export interface AnimateVisionPayload {
   error: string | null
-  input: { brief: string; images: string[]; video_url: string | null; audio_url: string | null }
+  input: {
+    brief: string
+    images: string[]
+    video_url: string | null
+    audio_url: string | null
+    brand_memories: PickedBrandMemoryPictures[]
+  }
   /** What was sent to Claude besides the system prompt, and how it was routed; null when Claude was not asked. */
   request: Record<string, unknown> | null
   /** Claude's answer as it came back. */

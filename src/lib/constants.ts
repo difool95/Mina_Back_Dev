@@ -206,10 +206,10 @@ export const BRAND_MEMORY_EXPIRY_DAYS = 90
 export const BRAND_MEMORY_USE_COUNT_RESET_DAYS = 7
 
 /**
- * The step 1 `semantic_type`s a Create's upload is saved as a brand memory for:
- * the four brand memory categories (logo, illustration, model, product).
+ * The `semantic_type`s an upload is saved as a brand memory for: the four brand memory categories
+ * (logo, illustration, model, product). Create's step 1 says `other_design`, Animate's step 2 `design`.
  */
-export const BRAND_MEMORY_SEMANTIC_TYPES = ['logo', 'other_design', 'person', 'product']
+export const BRAND_MEMORY_SEMANTIC_TYPES = ['logo', 'other_design', 'design', 'person', 'product']
 
 /** The hour of the day, in TIME_ZONE, the brand memory sweep runs at. */
 export const BRAND_MEMORY_EXPIRY_HOUR = 9

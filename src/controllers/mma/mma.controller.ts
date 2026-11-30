@@ -9,6 +9,16 @@ import { deleteStudioImage, storeStudioImage } from '../../services/mma/mmaUploa
 /** One of our R2 files — never a URL of the browser's choosing, which the API would go and fetch. */
 const assetUrl = z.string().startsWith(`${env.R2_PUBLIC_BASE_URL}/`)
 
+/** The ticked brand memories' pictures, sent by Create and Animate alike. */
+const brandMemoriesBody = z.array(
+  z.object({
+    id: z.string(),
+    name: z.string(),
+    category: z.enum(['logo', 'illustration', 'model', 'product']),
+    images: z.array(assetUrl).min(1),
+  }),
+)
+
 const stillBody = z.object({
   studioSessionId: z.uuid(),
   platform: z.enum(['tiktok', 'instagram-post', 'print', 'square']),
@@ -22,14 +32,7 @@ const stillBody = z.object({
       origin: z.enum(['upload', 'scene_library']),
     }),
   ),
-  brandMemories: z.array(
-    z.object({
-      id: z.string(),
-      name: z.string(),
-      category: z.enum(['logo', 'illustration', 'model', 'product']),
-      images: z.array(assetUrl).min(1),
-    }),
-  ),
+  brandMemories: brandMemoriesBody,
 })
 
 //THIS METHOD IS USED TO START THE STILL GENERATION PROCESS. IT TAKES THE REQUEST AND RESPONSE OBJECTS AS PARAMETERS AND RETURNS A JSON RESPONSE WITH THE RESULT OF THE STILL GENERATION.
@@ -69,6 +72,7 @@ const animateBody = z.object({
   images: z.array(assetUrl),
   videos: z.array(timedUpload),
   audios: z.array(timedUpload),
+  brandMemories: brandMemoriesBody,
 })
 
 //THIS METHOD IS USED TO START AN ANIMATE (VIDEO) GENERATION. IT RETURNS THE GENERATION ID AND THE BALANCE LEFT ONCE IT IS PAID FOR.

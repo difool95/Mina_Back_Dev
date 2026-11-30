@@ -20,7 +20,9 @@ function animateFlow(hasVideo: boolean, audio: Vision['audio_decision']) {
 }
 
 /**
- * The face that speaks a script on a lip-sync job: the start image, else a picture of a person.
+ * The face that speaks a script on a lip-sync job: the start image, else a picture of a person, an upload
+ * before a brand memory (the manifest lists them in that order). A lip-sync always sends a voice, so
+ * Seedance takes every image as a reference: a memory speaker is still never a literal frame.
  * Null is fine: Seedance 2.5 takes text + audio with no image and makes the speaker from the brief,
  * so there is no speaker library (the doc's step 2b is dropped), and a product picture stays a
  * reference rather than a face.
@@ -50,7 +52,8 @@ export function aspectMismatch(width: number, height: number, ratio: string) {
  * - On a lip-sync job the speaking face becomes the start image.
  * - Aspect safety: a first frame whose shape is too far from the render's (`isStartMismatched`, measured
  *   by the pipeline) is demoted to a reference, as the render keeps the user's ratio pill.
- * Animate has no pinned frames and no Memory images yet, so neither rule of the old system applies.
+ * Animate has no pinned frames yet. Brand memory pictures are not in `images`, so they never take a frame
+ * role: the pipeline adds them to the references for step 5.
  */
 export function animatePlan(
   images: string[],

@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 
 import { ANIMATE_READER, R2_VIDEOS_PREFIX, SCRIBE, SEEDANCE, STILL_GENERATION_COSTS, STILL_RENDERERS } from '../../lib/constants.js'
-import { canBeBrandMemory } from '../../lib/brandMemory/brandMemoryLib.js'
+import { brandMemoryResolution, canBeBrandMemory } from '../../lib/brandMemory/brandMemoryLib.js'
 import { stepTiming } from '../../lib/date.js'
 import { animatePlan, aspectMismatch } from '../../lib/animatePlan/animatePlanLib.js'
 import { registrationItems } from '../../lib/animateStep3/animateAssetRegistrationLib.js'
@@ -384,6 +384,7 @@ export async function startStillGeneration(
  * decided right after step 2.
  */
 async function runAnimatePipeline(
+  userId: string,
   passId: string,
   generationId: string,
   _videoSessionId: string,
@@ -414,7 +415,7 @@ async function runAnimatePipeline(
     if (audio && scan.audio?.transcript != null) spend.scribe.push({ model: SCRIBE.model, seconds: audio.seconds })
   }
 
-  const vision = await runAnimateVision(request.brief, request.images, video, audio, scan)
+  const vision = await runAnimateVision(request.brief, request.images, video, audio, scan, request.brandMemories)
   if (vision.usage) spend.claude.push(vision.usage)
   await insertStep(passId, generationId, ++stepNo, 'mina_animate_vision', vision)
   if (!vision.output) return fail('mina_animate_vision_failed', vision.error)
@@ -462,11 +463,12 @@ async function runAnimatePipeline(
   const dropped = startImage !== plan.start_image_url
 
   await markStatus(generationId, 'prompting')
+  // The brand memories' pictures are references only, after the user's own.
   const referencePlan = referenceSelection(
     request.images,
     startImage,
     plan.end_image_url,
-    plan.frame_reference_image_urls,
+    [...plan.frame_reference_image_urls, ...request.brandMemories.flatMap((memory) => memory.images)],
     vision.output.asset_manifest,
   )
   await insertStep(passId, generationId, ++stepNo, 'seedance_reference_selection', referencePlan)
@@ -513,11 +515,22 @@ async function runAnimatePipeline(
   await insertStep(passId, generationId, ++stepNo, 'gpt_motion_one_shot', motion)
   if (!motion.output) return fail('gpt_motion_one_shot_failed', motion.error)
 
+  // Step 7 is the last to drop a reference, so what it kept is what the render uses: the brand memories among it
+  // count as used, and the uploads among it can become brand memories. Nothing waits on either, as after a still's step 1.
+  const keptUrls = motion.output.references.map((reference) => reference.url)
+  const memoryResolution = brandMemoryResolution(request.brandMemories, keptUrls)
+  markBrandMemoriesUsed(userId, memoryResolution.used_ids).catch(logMmaError)
+  const usingCategories = request.brandMemories.map((memory) => memory.category)
+  const brandMemoryUploads = vision.output.asset_manifest.filter((asset) =>
+    canBeBrandMemory({ ...asset, use_in_generation: keptUrls.includes(asset.url) }, usingCategories),
+  )
+  saveUsedUploadsAsBrandMemories(userId, brandMemoryUploads.map((asset) => asset.url)).catch(logMmaError)
+
   const { motion_prompt, negative_prompt, debug: _debug, ...intelligence } = motion.output
   const prompted = {
     ...vars,
     prompts: { motion_prompt, gpt_negative_prompt: negative_prompt },
-    meta: { ...vars.meta, prompter_intelligence: intelligence },
+    meta: { ...vars.meta, prompter_intelligence: intelligence, product_memory_resolution: memoryResolution },
   }
   await updateGeneration(generationId, { mg_mma_vars: prompted }).catch(logMmaError)
 
@@ -641,7 +654,7 @@ export async function startAnimateGeneration(
   // Started without waiting, like a still's: anything thrown is logged, the matcha refunded and the generation marked failed.
   // Every paid call is added to `spend` as it returns, for the generation's `mg_cost_data`.
   const spend: AnimateSpend = { gemini: [], scribe: [], claude: [], seo: null, seedance: [] }
-  runAnimatePipeline(passId, generationId, sessionId, request, cost, spend)
+  runAnimatePipeline(userId, passId, generationId, sessionId, request, cost, spend)
     .catch((error) => {
       logMmaError(error)
       return failGeneration(passId, generationId, cost, 'mma_pipeline_failed', (error as Error).message, animateCostData(spend, 0, costRates()))

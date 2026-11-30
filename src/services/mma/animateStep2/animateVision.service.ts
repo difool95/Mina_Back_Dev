@@ -11,6 +11,7 @@ import {
   visionManifest,
   visionOutput,
 } from '../../../lib/animateStep2/animateVisionLib.js'
+import type { PickedBrandMemoryPictures } from '../../../types/brandMemory.types.js'
 import type { AnimateVisionAnswer, AnimateVisionPayload, ReferenceScanPayload, TimedUpload } from '../../../types/mma/mma.types.js'
 import { askClaude } from '../../thirdPartyClients/anthropic.client.js'
 import { logMmaError } from '../mmaErrorLogger.service.js'
@@ -22,8 +23,8 @@ import { logMmaError } from '../mmaErrorLogger.service.js'
  * Claude is not asked when there is nothing to read (no image, no video, no audio): every verdict then
  * takes its default.
  *
- * `scan` is step 1's output, or null when step 1 did not run. Returns the step's `mg_payload`;
- * a failure is written to its `error` and leaves `output` null.
+ * `scan` is step 1's output, or null when step 1 did not run. The ticked brand memories' pictures are read
+ * too, as references only. Returns the step's `mg_payload`; a failure is written to its `error` and leaves `output` null.
  */
 export async function runAnimateVision(
   brief: string,
@@ -31,11 +32,12 @@ export async function runAnimateVision(
   video: TimedUpload | undefined,
   audio: TimedUpload | undefined,
   scan: ReferenceScanPayload['output'] | null,
+  brandMemories: PickedBrandMemoryPictures[],
 ): Promise<AnimateVisionPayload> {
   const startedAt = new Date()
   const payload: Omit<AnimateVisionPayload, 'timing'> = {
     error: null,
-    input: { brief, images, video_url: video?.url ?? null, audio_url: audio?.url ?? null },
+    input: { brief, images, video_url: video?.url ?? null, audio_url: audio?.url ?? null, brand_memories: brandMemories },
     request: null,
     raw: null,
     usage: null,
@@ -45,7 +47,7 @@ export async function runAnimateVision(
 
   try {
     const reads = { video: scan?.video ?? null, audio: scan?.audio ?? null }
-    const manifest = visionManifest(images, video)
+    const manifest = visionManifest(images, video, brandMemories)
     const openingFrame = video ? videoFrame(env.R2_PUBLIC_BASE_URL, video.url, 0) : null
     let answer: AnimateVisionAnswer | null = null
 

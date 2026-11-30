@@ -3,14 +3,18 @@ import type {
   BrandMemoryOrigin,
   BrandMemoryScan,
   BrandMemoryVars,
+  PickedBrandMemoryPictures,
 } from '../../types/brandMemory.types.js'
-import type { CreateAssetItem } from '../../types/mma/mma.types.js'
 import { BRAND_MEMORY_SEMANTIC_TYPES } from '../constants.js'
+import { BRAND_MEMORY_ID_PREFIX } from '../mmaStep1/mmaCreateAssetsLib.js'
 
-//This method checks if a picture step 1 read can become a brand memory: the user uploaded it in the scene, logo or product pill
-//(not a scene library pick, not a brand memory), the generation uses it, and step 1 read it as a logo, illustration, model or product.
-//`usingCategories` are the categories of the brand memories this Create sent (the "Using" pill).
-export function canBeBrandMemory(item: CreateAssetItem, usingCategories: BrandMemoryCategory[]) {
+//This method checks if a picture can become a brand memory: the user uploaded it (not a scene library pick, not a brand memory),
+//the generation uses it, and it was read as a logo, illustration, model or product (Create's step 1 or Animate's step 2).
+//`usingCategories` are the categories of the brand memories this generation sent (the "Using" pill).
+export function canBeBrandMemory(
+  item: { origin: string; semantic_type: string; use_in_generation: boolean },
+  usingCategories: BrandMemoryCategory[],
+) {
   //if the pill is not a user upload, or the pill is not used in generation, or the pill is not a logo, illustration, model or product, it cannot become a brand memory.
   if (item.origin !== 'upload' || !item.use_in_generation) return false
   if (!BRAND_MEMORY_SEMANTIC_TYPES.includes(item.semantic_type)) return false
@@ -21,10 +25,24 @@ export function canBeBrandMemory(item: CreateAssetItem, usingCategories: BrandMe
 
   // A logo or illustration memory in use keeps the pills' logos and illustrations out.
   const isUsingDesign = usingCategories.includes('logo') || usingCategories.includes('illustration')
-  const isDesign = item.semantic_type === 'logo' || item.semantic_type === 'other_design'
+  const isDesign = ['logo', 'other_design', 'design'].includes(item.semantic_type)
   if (isUsingDesign && isDesign) return false
 
   return true
+}
+
+/**
+ * An Animate's `product_memory_resolution`: which of the brand memories it sent the render keeps
+ * (`keptUrls`, after step 7). A memory sent with several pictures is used as soon as one of them is.
+ * Ids are without `product:`, as Create's step 1 writes them.
+ */
+export function brandMemoryResolution(memories: PickedBrandMemoryPictures[], keptUrls: string[]) {
+  const idsWhere = (isUsed: boolean) =>
+    memories
+      .filter((memory) => memory.images.some((url) => keptUrls.includes(url)) === isUsed)
+      .map((memory) => memory.id.slice(BRAND_MEMORY_ID_PREFIX.length))
+
+  return { used_ids: idsWhere(true), unused_ids: idsWhere(false), uncertain_ids: [] as string[] }
 }
 
 export const BRAND_MEMORY_SCANNER_PROMPT =
