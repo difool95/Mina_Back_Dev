@@ -8,9 +8,11 @@ import {
   BRAND_MEMORY_USE_COUNT_RESET_DAYS,
   DAY_SECONDS,
 } from '../lib/constants.js'
+import { arkImageUrl } from '../lib/animateStep3/animateAssetRegistrationLib.js'
 import { BRAND_MEMORY_SCAN_TOOL, BRAND_MEMORY_SCANNER_PROMPT, brandMemoryVars } from '../lib/brandMemory/brandMemoryLib.js'
 import { BRAND_MEMORY_ID_PREFIX, cdnImage } from '../lib/mmaStep1/mmaCreateAssetsLib.js'
 import type { BrandMemoryScan, BrandMemoryVars } from '../types/brandMemory.types.js'
+import { assetHandle } from './mma/animateStep3/animateAssetRegistration.service.js'
 import { logMmaError } from './mma/mmaErrorLogger.service.js'
 import { copyStudioImage, deleteStudioImage } from './mma/mmaUploads.service.js'
 import { openAiImageTool } from './thirdPartyClients/openai.client.js'
@@ -90,6 +92,16 @@ export async function createBrandMemory(
     { defaultToNull: false },
   )
   if (error) throw new Error(error.message)
+
+  // A model (made in the profile or saved from a generation's upload) shows a real person, which Seedance refuses as a
+  // raw URL: each of its pictures is registered in Ark now, as Animate's step 3 would, so an Animate using it finds the
+  // handle in `byteplus_assets`. A saved upload is registered as its copy, the memory's own picture. Nothing waits on it
+  // (Ark takes 30 to 90 s a file), and the daily sweep removes it after ARK_ASSET_EXPIRY_DAYS unused.
+  if (scan?.category === 'model') {
+    for (const url of savedUrls) {
+      assetHandle(userId, url, arkImageUrl(env.R2_PUBLIC_BASE_URL, url), 'Image', scan.name).catch(logMmaError)
+    }
+  }
 
   return { id }
 }
