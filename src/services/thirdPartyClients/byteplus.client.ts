@@ -154,10 +154,13 @@ export async function vodDirectEdit(editParam: object) {
   })
 }
 
-/** A link to download a VOD video from (`GetPlayInfo`, over HTTPS): the space must publish on upload and have a domain. */
+/**
+ * A link to download a VOD video from (`GetPlayInfo`): the space must publish on upload and have a playback domain.
+ * Not asked for over HTTPS: only this server downloads it, and a space whose domain has no certificate has none for HTTPS.
+ */
 export async function vodPlayUrl(vid: string) {
   const { PlayInfoList } = await byteplusApi<{ PlayInfoList: { MainPlayUrl: string }[] }>(vod(), 'GetPlayInfo', VOD.mediaVersion, {
-    query: { Vid: vid, Ssl: '1' },
+    query: { Vid: vid },
   })
   const url = PlayInfoList[0]?.MainPlayUrl
   if (!url) throw new Error(`BytePlus VOD has no play URL for ${vid}`)
