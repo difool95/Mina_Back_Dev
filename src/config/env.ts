@@ -20,6 +20,12 @@ export const env = z
     ARK_API_KEY: z.string().min(1),
     BYTEPLUS_ACCESS_KEY_ID: z.string().min(1),
     BYTEPLUS_SECRET_ACCESS_KEY: z.string().min(1),
+    // BytePlus VOD (Edit Crop's Direct Edit), signed with the same key pair as Ark.
+    BYTEPLUS_VOD_HOST: z.string().min(1),
+    BYTEPLUS_VOD_REGION: z.string().min(1),
+    BYTEPLUS_VOD_SPACE: z.string().min(1),
+    BYTEPLUS_VOD_POLL_MS: z.coerce.number().int().positive(),
+    BYTEPLUS_VOD_TIMEOUT_MS: z.coerce.number().int().positive(),
     OPENAI_API_KEY: z.string().min(1),
     REPLICATE_API_TOKEN: z.string().min(1),
     BRIAKEY: z.string().min(1),

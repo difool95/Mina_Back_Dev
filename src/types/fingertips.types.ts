@@ -1,10 +1,22 @@
 import type { AspectRatio, MmaPlatform, MmaProvenance, MmaSeo, MmaSpend, StillLane } from './mma/mma.types.js'
 
 /** An edit tool of the studio's right panel, by its `mg_mma_vars.modelKey`: the picture tools, and the video's GIF. */
-export type FingertipsTool = 'tweak' | 'vectorize' | 'no_subject' | 'no_background' | 'expand' | 'eraser' | 'gif'
+export type FingertipsTool = 'tweak' | 'vectorize' | 'no_subject' | 'no_background' | 'expand' | 'eraser' | 'gif' | 'crop'
 
 /** What the shared edit code reads of a tool's request: the file edited, and the lane for the tools priced by it. */
 export type FingertipsStart = Pick<FingertipsRequest, 'imageUrl' | 'maskUrl'> & { lane?: StillLane }
+
+/**
+ * Edit Crop (`POST /api/fingertips/crop`): the video, on our R2, and the part kept, as fractions (0 to 1) of
+ * its width and height from its top-left corner, so the box holds at any video size.
+ */
+export interface CropRequest {
+  videoUrl: string
+  x: number
+  y: number
+  width: number
+  height: number
+}
 
 /** Edit GIF (`POST /api/fingertips/gif`): the video, on our R2, and the GIF's width in pixels. */
 export interface GifRequest {

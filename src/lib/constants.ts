@@ -326,6 +326,7 @@ export const FINGERTIPS_TOOLS: Record<FingertipsTool, { folder: string; preserve
   expand: { folder: 'expand', preserveAlpha: true },
   eraser: { folder: 'eraser', preserveAlpha: true },
   gif: { folder: 'gif', preserveAlpha: false },
+  crop: { folder: 'crop', preserveAlpha: false },
 }
 
 /** Erase's masks, beside the edit tools' folders: `fingertips/mask/<id>_mask_image.png`. */
@@ -399,10 +400,22 @@ export const GIF = {
   widths: [480, 1080],
 } as const
 
+/** BytePlus VOD's API versions: the Direct Edit calls, and the media ones (upload, playback). */
+export const VOD = { editVersion: '2025-01-01', mediaVersion: '2023-01-01' } as const
+
+/** Edit Crop: a video cut to a rectangle by BytePlus VOD's Direct Edit. No AI, so free. */
+export const CROP = {
+  provider: 'byteplus',
+  model: 'vod-direct-edit',
+  matchas: 0,
+  usd: 0,
+} as const
+
 /** The edit tools sold at a flat price per picture rather than by lane. */
 export const FINGERTIPS_FLAT_TOOLS: Partial<
-  Record<FingertipsTool, typeof VECTORIZE | typeof NO_SUBJECT | typeof NO_BACKGROUND | typeof EXPAND | typeof ERASE | typeof GIF>
+  Record<FingertipsTool, typeof VECTORIZE | typeof NO_SUBJECT | typeof NO_BACKGROUND | typeof EXPAND | typeof ERASE | typeof GIF | typeof CROP>
 > = {
+  crop: CROP,
   vectorize: VECTORIZE,
   no_subject: NO_SUBJECT,
   no_background: NO_BACKGROUND,

@@ -4,6 +4,7 @@ import { z } from 'zod'
 import { env } from '../config/env.js'
 import { startErase } from '../services/fingertips/fingertipsErase.service.js'
 import { startExpand } from '../services/fingertips/fingertipsExpand.service.js'
+import { startCrop } from '../services/fingertips/fingertipsCrop.service.js'
 import { startGif } from '../services/fingertips/fingertipsGif.service.js'
 import { startNoBackground, startNoBackgroundAll } from '../services/fingertips/fingertipsNoBackground.service.js'
 import { startNoSubject, startNoSubjectAll } from '../services/fingertips/fingertipsNoSubject.service.js'
@@ -80,6 +81,17 @@ export async function postGif(req: Request, res: Response) {
   })
 
   res.json(await startGif(req.userId!, body.parse(req.body)))
+}
+
+/** Edit Crop: the video on show (one of our R2 files) and the part kept, as fractions of the video that stay inside it. Free, so no lane. */
+export async function postCrop(req: Request, res: Response) {
+  const share = z.number().min(0).max(1)
+  const body = z
+    .object({ videoUrl: fingertipsBody.shape.imageUrl, x: share, y: share, width: share.positive(), height: share.positive() })
+    .refine(({ x, width }) => x + width <= 1, 'The box runs past the video')
+    .refine(({ y, height }) => y + height <= 1, 'The box runs past the video')
+
+  res.json(await startCrop(req.userId!, body.parse(req.body)))
 }
 
 /** Erase: the same body as Remove BG, with the mask drawn in the browser as a PNG data URL. */

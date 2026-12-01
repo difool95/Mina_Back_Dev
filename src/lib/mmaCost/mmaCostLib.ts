@@ -146,7 +146,7 @@ function costProviders(spend: MmaSpend): CostProvider[] {
     providers.push({ usd: round(geminiImageUsd(image.model, image.usage)), label: `NanoBanana Pro (${image.model})`, detail: '4K still', provider: 'nanobanana' })
   } else if (image?.engine === 'openai') {
     providers.push({ usd: round(gptImageUsd(image.model, image.usage)), label: `GPT Image (${image.model})`, detail: `${image.size} still`, provider: 'openai' })
-  } else if (image?.engine === 'replicate' || image?.engine === 'bria' || image?.engine === 'ffmpeg') {
+  } else if (image && 'tool' in image) {
     providers.push({ usd: round(image.usd), label: `Fingertips (${image.tool})`, detail: '', provider: `fingertips_${image.tool}` })
   }
 
@@ -215,7 +215,7 @@ export function costData(lane: StillLane | undefined, spend: MmaSpend, isCharged
   // Vectorize, Remove Subject and GIF have their own price and provider; a lane's engine is priced by the lane
   // (a tool with no lane is always a flat one).
   const image = spend.image
-  const flat = image?.engine === 'replicate' || image?.engine === 'bria' || image?.engine === 'ffmpeg' ? image : null
+  const flat = image && 'tool' in image ? image : null
   const matchas = isCharged ? (flat ? FINGERTIPS_FLAT_TOOLS[flat.tool]!.matchas : STILL_GENERATION_COSTS[lane!]) : 0
   const provider = flat ? (`fingertips_${flat.tool}` as const) : lane === 'niche' ? 'nanobanana' : 'openai'
 

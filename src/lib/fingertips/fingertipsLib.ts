@@ -1,4 +1,4 @@
-import type { FingertipsMmaVars, FingertipsTool } from '../../types/fingertips.types.js'
+import type { CropRequest, FingertipsMmaVars, FingertipsTool } from '../../types/fingertips.types.js'
 import { FINGERTIPS_EXPAND_QUALITY, FINGERTIPS_IMAGE_WIDTH } from '../constants.js'
 import { plainImage } from '../mmaStep1/mmaCreateAssetsLib.js'
 
@@ -60,6 +60,36 @@ export function fingertipsFullSizeImageUrl(publicBaseUrl: string, url: string) {
   const path = plainImage(url).slice(publicBaseUrl.length + 1)
 
   return `${publicBaseUrl}/cdn-cgi/image/quality=${FINGERTIPS_EXPAND_QUALITY},format=jpeg/${path}`
+}
+
+//This method builds Edit Crop's Direct Edit request (BytePlus VOD's EditParam): the whole video, cut to the box. The box comes as fractions
+//of the video and VOD crops in pixels, so it is scaled by the size VOD read of the video. The output is the box's size, kept even (H.264 needs it),
+//at the video's own frame rate, saved in `spaceName`.
+export function cropEditParam(
+  vid: string,
+  source: { Width: number; Height: number; Duration: number; Fps?: number },
+  box: Omit<CropRequest, 'videoUrl'>,
+  spaceName: string,
+) {
+  const even = (pixels: number) => Math.floor(pixels / 2) * 2
+  const width = even(box.width * source.Width)
+  const height = even(box.height * source.Height)
+
+  return {
+    Canvas: { Width: width, Height: height },
+    Output: { Fps: source.Fps || 30 },
+    Track: [
+      [
+        {
+          Type: 'video',
+          Source: `vid://${vid}`,
+          TargetTime: [0, Math.round(source.Duration * 1000)],
+          Extra: [{ Type: 'crop', PosX: Math.round(box.x * source.Width), PosY: Math.round(box.y * source.Height), Width: width, Height: height }],
+        },
+      ],
+    ],
+    Upload: { SpaceName: spaceName },
+  }
 }
 
 //This method is used to generate the mma vars for fingertips tools, it takes the input url, model key and preserve alpha flag and returns the mma vars object.
