@@ -459,6 +459,9 @@ export const MMA_IMAGE_WIDTH = 1080
 /** The R2 folder customers' uploads go in, one `owner_` folder each. */
 export const R2_UPLOADS_PREFIX = 'mina-assets'
 
+/** How long a download link stays valid: enough for the browser to start the download, too short to be shared. */
+export const R2_DOWNLOAD_LINK_SECONDS = 300
+
 /** Matchas handed to a user the first time they sign in. */
 export const SIGNUP_BONUS = 3
 
