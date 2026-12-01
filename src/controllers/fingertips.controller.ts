@@ -4,6 +4,7 @@ import { z } from 'zod'
 import { env } from '../config/env.js'
 import { startErase } from '../services/fingertips/fingertipsErase.service.js'
 import { startExpand } from '../services/fingertips/fingertipsExpand.service.js'
+import { startGif } from '../services/fingertips/fingertipsGif.service.js'
 import { startNoBackground, startNoBackgroundAll } from '../services/fingertips/fingertipsNoBackground.service.js'
 import { startNoSubject, startNoSubjectAll } from '../services/fingertips/fingertipsNoSubject.service.js'
 import { startTweak } from '../services/fingertips/fingertipsTweak.service.js'
@@ -69,6 +70,16 @@ export async function postNoBackgroundAll(req: Request, res: Response) {
 /** Expand: the same body as Remove BG, its `aspectRatio` being the ratio picked in the Expand bar. */
 export async function postExpand(req: Request, res: Response) {
   res.json(await startExpand(req.userId!, fingertipsBody.omit({ brief: true }).parse(req.body)))
+}
+
+/** Edit GIF: the video on show (one of our R2 files) and the GIF's width, 480 or 1080 pixels. Free, so no lane. */
+export async function postGif(req: Request, res: Response) {
+  const body = z.object({
+    videoUrl: fingertipsBody.shape.imageUrl,
+    width: z.union([z.literal(480), z.literal(1080)]),
+  })
+
+  res.json(await startGif(req.userId!, body.parse(req.body)))
 }
 
 /** Erase: the same body as Remove BG, with the mask drawn in the browser as a PNG data URL. */

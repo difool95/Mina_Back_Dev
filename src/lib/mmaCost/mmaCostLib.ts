@@ -146,7 +146,7 @@ function costProviders(spend: MmaSpend): CostProvider[] {
     providers.push({ usd: round(geminiImageUsd(image.model, image.usage)), label: `NanoBanana Pro (${image.model})`, detail: '4K still', provider: 'nanobanana' })
   } else if (image?.engine === 'openai') {
     providers.push({ usd: round(gptImageUsd(image.model, image.usage)), label: `GPT Image (${image.model})`, detail: `${image.size} still`, provider: 'openai' })
-  } else if (image?.engine === 'replicate' || image?.engine === 'bria') {
+  } else if (image?.engine === 'replicate' || image?.engine === 'bria' || image?.engine === 'ffmpeg') {
     providers.push({ usd: round(image.usd), label: `Fingertips (${image.tool})`, detail: '', provider: `fingertips_${image.tool}` })
   }
 
@@ -210,11 +210,13 @@ function costSummary(
 }
 
 //This method is Creating the field `mg_cost_data` for a generation, which calculates the cost of a generation the profit of a generation and many other things.
-export function costData(lane: StillLane, spend: MmaSpend, isCharged: boolean, rates: CostRates): MmaCostData {
+export function costData(lane: StillLane | undefined, spend: MmaSpend, isCharged: boolean, rates: CostRates): MmaCostData {
   const providers = costProviders(spend)
-  // Vectorize and Remove Subject have their own price and provider; a lane's engine is priced by the lane.
-  const flat = spend.image?.engine === 'replicate' || spend.image?.engine === 'bria' ? spend.image : null
-  const matchas = isCharged ? (flat ? FINGERTIPS_FLAT_TOOLS[flat.tool]!.matchas : STILL_GENERATION_COSTS[lane]) : 0
+  // Vectorize, Remove Subject and GIF have their own price and provider; a lane's engine is priced by the lane
+  // (a tool with no lane is always a flat one).
+  const image = spend.image
+  const flat = image?.engine === 'replicate' || image?.engine === 'bria' || image?.engine === 'ffmpeg' ? image : null
+  const matchas = isCharged ? (flat ? FINGERTIPS_FLAT_TOOLS[flat.tool]!.matchas : STILL_GENERATION_COSTS[lane!]) : 0
   const provider = flat ? (`fingertips_${flat.tool}` as const) : lane === 'niche' ? 'nanobanana' : 'openai'
 
   return costSummary(provider, providers, spend.image ? providers[0] : undefined, matchas, rates)

@@ -6,8 +6,8 @@ import { costData } from '../../lib/mmaCost/mmaCostLib.js'
 import { gptImageInput, nanoBananaInput } from '../../lib/mmaStep4/mmaStillGenerateLib.js'
 import type {
   FingertipsOutput,
-  FingertipsRequest,
   FingertipsRun,
+  FingertipsStart,
   FingertipsTool,
 } from '../../types/fingertips.types.js'
 import type { MmaSeo, MmaSpend, StillGenerationResult, StillLane } from '../../types/mma/mma.types.js'
@@ -26,10 +26,11 @@ import { supabase } from '../thirdPartyClients/supabase.client.js'
 //3. Call the run function that will perform the edit and return the output.
 //4. If the run function succeeds, update the generation row with the output and mark it as succeeded.
 //5. If the run function fails, refund the user and mark the generation row as failed.
+//A free tool (GIF) is charged nothing, so it writes no credit transaction.
 export async function startFingertips(
   userId: string,
   tool: FingertipsTool,
-  request: FingertipsRequest,
+  request: FingertipsStart,
   run: (context: FingertipsRun) => Promise<FingertipsOutput>,
 ): Promise<StillGenerationResult> {
   const passId = `pass:user:${userId}`
@@ -45,9 +46,9 @@ export async function startFingertips(
 
   // Checked before anything is written, so a refused edit leaves no rows behind.
   const creditsBefore = Number(customer.mg_credits ?? 0)
-  // Vectorize and Remove Subject have their own flat price; Tweak costs what its lane costs.
+  // Vectorize, Remove Subject and GIF have their own flat price; Tweak costs what its lane costs (only the flat tools have no lane).
   const flat = FINGERTIPS_FLAT_TOOLS[tool]
-  const cost = flat ? flat.matchas : STILL_GENERATION_COSTS[request.lane]
+  const cost = flat ? flat.matchas : STILL_GENERATION_COSTS[request.lane!]
   if (creditsBefore < cost) throw new Error('Not enough matcha')
 
   const at = new Date().toISOString()
@@ -55,23 +56,25 @@ export async function startFingertips(
   // To the cent, so a 0.1 charge never leaves a balance like 4.8999999.
   const creditsAfter = Math.round((creditsBefore - cost) * 100) / 100
 
-  await recordTransaction({
-    passId,
-    delta: -cost,
-    reason: 'fingertips_pool_draw',
-    refType: 'fingertips_charge',
-    refId: `fingertips:${generationId}`,
-    source: 'fingertips',
-    meta: { expires_at: null, credits_after: creditsAfter, credits_before: creditsBefore },
-    at,
-  })
+  if (cost > 0) {
+    await recordTransaction({
+      passId,
+      delta: -cost,
+      reason: 'fingertips_pool_draw',
+      refType: 'fingertips_charge',
+      refId: `fingertips:${generationId}`,
+      source: 'fingertips',
+      meta: { expires_at: null, credits_after: creditsAfter, credits_before: creditsBefore },
+      at,
+    })
 
-  const { error: updateError } = await supabase
-    .from('mega_customers')
-    .update({ mg_credits: creditsAfter, mg_updated_at: at })
-    .eq('mg_pass_id', passId)
+    const { error: updateError } = await supabase
+      .from('mega_customers')
+      .update({ mg_credits: creditsAfter, mg_updated_at: at })
+      .eq('mg_pass_id', passId)
 
-  if (updateError) throw new Error(updateError.message)
+    if (updateError) throw new Error(updateError.message)
+  }
 
   const { error: insertError } = await supabase.from('mega_generations').insert(
     {
@@ -83,7 +86,7 @@ export async function startFingertips(
       mg_mma_status: 'progressing',
       mg_status: 'progressing',
       mg_provider: flat ? flat.provider : request.lane === 'niche' ? 'gemini' : 'openai',
-      mg_model: flat ? flat.model : STILL_RENDERERS[request.lane].model,
+      mg_model: flat ? flat.model : STILL_RENDERERS[request.lane!].model,
       mg_mma_vars: fingertipsMmaVars(request.imageUrl, tool, FINGERTIPS_TOOLS[tool].preserveAlpha, cost, request.maskUrl),
       mg_output_url: '',
       mg_meta: {},
@@ -98,7 +101,7 @@ export async function startFingertips(
 
   // The matchas are already taken: without a row to work on, they go straight back.
   if (insertError) {
-    await refundMmaCharge(passId, generationId, cost, 'fingertips')
+    if (cost > 0) await refundMmaCharge(passId, generationId, cost, 'fingertips')
     throw new Error(insertError.message)
   }
 
@@ -119,7 +122,7 @@ export async function startFingertips(
         }).catch(logMmaError),
       async (error) => {
         logMmaError(error)
-        await refundMmaCharge(passId, generationId, cost, 'fingertips')
+        if (cost > 0) await refundMmaCharge(passId, generationId, cost, 'fingertips')
         await updateGeneration(generationId, {
           mg_status: 'error',
           mg_mma_status: 'error',

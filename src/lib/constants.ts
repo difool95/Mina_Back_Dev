@@ -325,6 +325,7 @@ export const FINGERTIPS_TOOLS: Record<FingertipsTool, { folder: string; preserve
   no_background: { folder: 'no_background', preserveAlpha: true },
   expand: { folder: 'expand', preserveAlpha: true },
   eraser: { folder: 'eraser', preserveAlpha: true },
+  gif: { folder: 'gif', preserveAlpha: false },
 }
 
 /** Erase's masks, beside the edit tools' folders: `fingertips/mask/<id>_mask_image.png`. */
@@ -383,15 +384,31 @@ export const ERASE = {
   seoText: 'Selected objects erased from the scene',
 } as const
 
+/**
+ * Edit GIF: a video turned into a GIF here, with ffmpeg (ffmpeg-static), so no AI and no third party: free.
+ * 12 frames a second, at most 250 frames (LinkedIn's limit, about 20 s), looping forever, at one of
+ * `widths` pixels wide, the height following the video's shape.
+ */
+export const GIF = {
+  provider: 'mina',
+  model: 'ffmpeg-static',
+  matchas: 0,
+  usd: 0,
+  fps: 12,
+  maxFrames: 250,
+  widths: [480, 1080],
+} as const
+
 /** The edit tools sold at a flat price per picture rather than by lane. */
 export const FINGERTIPS_FLAT_TOOLS: Partial<
-  Record<FingertipsTool, typeof VECTORIZE | typeof NO_SUBJECT | typeof NO_BACKGROUND | typeof EXPAND | typeof ERASE>
+  Record<FingertipsTool, typeof VECTORIZE | typeof NO_SUBJECT | typeof NO_BACKGROUND | typeof EXPAND | typeof ERASE | typeof GIF>
 > = {
   vectorize: VECTORIZE,
   no_subject: NO_SUBJECT,
   no_background: NO_BACKGROUND,
   expand: EXPAND,
   eraser: ERASE,
+  gif: GIF,
 }
 
 export const REPLICATE_API_URL = 'https://api.replicate.com/v1'

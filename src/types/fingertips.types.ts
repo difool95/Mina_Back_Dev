@@ -1,7 +1,16 @@
 import type { AspectRatio, MmaPlatform, MmaProvenance, MmaSeo, MmaSpend, StillLane } from './mma/mma.types.js'
 
-/** An edit tool of the studio's right panel, by its `mg_mma_vars.modelKey`. Tweak, Vectorize and Remove Subject so far. */
-export type FingertipsTool = 'tweak' | 'vectorize' | 'no_subject' | 'no_background' | 'expand' | 'eraser'
+/** An edit tool of the studio's right panel, by its `mg_mma_vars.modelKey`: the picture tools, and the video's GIF. */
+export type FingertipsTool = 'tweak' | 'vectorize' | 'no_subject' | 'no_background' | 'expand' | 'eraser' | 'gif'
+
+/** What the shared edit code reads of a tool's request: the file edited, and the lane for the tools priced by it. */
+export type FingertipsStart = Pick<FingertipsRequest, 'imageUrl' | 'maskUrl'> & { lane?: StillLane }
+
+/** Edit GIF (`POST /api/fingertips/gif`): the video, on our R2, and the GIF's width in pixels. */
+export interface GifRequest {
+  videoUrl: string
+  width: 480 | 1080
+}
 
 /** What every edit tool is sent: the picture, and the lane that prices and renders it. */
 export interface FingertipsRequest {
@@ -39,8 +48,9 @@ export interface FingertipsMmaVars {
 /** What a tool's own work hands back to the shared code, which finishes the generation row with it. */
 export interface FingertipsOutput {
   url: string
-  seo: MmaSeo
-  provenance: MmaProvenance
+  /** None on a GIF: no SEO writer, nothing written into the file. */
+  seo?: MmaSeo
+  provenance?: MmaProvenance
 }
 
 /** Passed to a tool's work: who it is for, and the paid calls it adds up as they return. */

@@ -19,9 +19,14 @@ const ffmpegPath = createRequire(import.meta.url)('ffmpeg-static') as string
 
 /**
  * Runs ffmpeg on `inputs` (file name → bytes) in a folder of its own in the system's temp directory, removed
- * after, and returns the MP4 it wrote. `args` gets each input's path and the output's.
+ * after, and returns the file it wrote: an MP4 unless `outputName` names another (a GIF, its palette).
+ * `args` gets each input's path and the output's.
  */
-export async function ffmpeg(inputs: Record<string, Buffer>, args: (files: Record<string, string>, output: string) => string[]) {
+export async function ffmpeg(
+  inputs: Record<string, Buffer>,
+  args: (files: Record<string, string>, output: string) => string[],
+  outputName = 'output.mp4',
+) {
   const folder = await mkdtemp(join(tmpdir(), 'mina-ffmpeg-'))
   try {
     const files: Record<string, string> = {}
@@ -29,7 +34,7 @@ export async function ffmpeg(inputs: Record<string, Buffer>, args: (files: Recor
       files[name] = join(folder, name)
       await writeFile(files[name]!, bytes)
     }
-    const output = join(folder, 'output.mp4')
+    const output = join(folder, outputName)
     await run(ffmpegPath, args(files, output))
 
     return await readFile(output)

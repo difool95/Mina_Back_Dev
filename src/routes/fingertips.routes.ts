@@ -1,6 +1,6 @@
 import { Router } from 'express'
 
-import { postErase, postExpand, postNoBackground, postNoBackgroundAll, postNoSubject, postNoSubjectAll, postTweak, postVectorize, postVectorizeAll } from '../controllers/fingertips.controller.js'
+import { postErase, postExpand, postGif, postNoBackground, postNoBackgroundAll, postNoSubject, postNoSubjectAll, postTweak, postVectorize, postVectorizeAll } from '../controllers/fingertips.controller.js'
 import { requireUser } from '../middlewares/auth.middleware.js'
 import { mmaErrorLogger } from '../middlewares/error.middleware.js'
 
@@ -16,6 +16,7 @@ fingertipsRouter.post('/no-background', requireUser, postNoBackground)
 fingertipsRouter.post('/no-background-all', requireUser, postNoBackgroundAll)
 fingertipsRouter.post('/expand', requireUser, postExpand)
 fingertipsRouter.post('/erase', requireUser, postErase)
+fingertipsRouter.post('/gif', requireUser, postGif)
 
 // Last, so it sees the error of every edit route above.
 fingertipsRouter.use(mmaErrorLogger)
