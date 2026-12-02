@@ -1,10 +1,19 @@
 import type { AspectRatio, MmaPlatform, MmaProvenance, MmaSeo, MmaSpend, StillLane } from './mma/mma.types.js'
 
-/** An edit tool of the studio's right panel, by its `mg_mma_vars.modelKey`: the picture tools, and the video's GIF. */
-export type FingertipsTool = 'tweak' | 'vectorize' | 'no_subject' | 'no_background' | 'expand' | 'eraser' | 'gif' | 'crop'
+/** An edit tool of the studio's right panel, by its `mg_mma_vars.modelKey`: the picture tools, and the video's ones (Edit Resolution is `upscale` or `downscale`). */
+export type FingertipsTool = 'tweak' | 'vectorize' | 'no_subject' | 'no_background' | 'expand' | 'eraser' | 'gif' | 'crop' | 'upscale' | 'downscale'
 
-/** What the shared edit code reads of a tool's request: the file edited, and the lane for the tools priced by it. */
-export type FingertipsStart = Pick<FingertipsRequest, 'imageUrl' | 'maskUrl'> & { lane?: StillLane }
+/**
+ * What the shared edit code reads of a tool's request: the file edited, the lane for the tools priced by it,
+ * and `matchas` for a tool priced per file (an upscale, by the video's length).
+ */
+export type FingertipsStart = Pick<FingertipsRequest, 'imageUrl' | 'maskUrl'> & { lane?: StillLane; matchas?: number }
+
+/** Edit Resolution (`POST /api/fingertips/resolution`): the video, on our R2, and the resolution it is made into. */
+export interface ResolutionRequest {
+  videoUrl: string
+  resolution: '720p' | '1080p' | '4k'
+}
 
 /**
  * Edit Crop (`POST /api/fingertips/crop`): the video, on our R2, and the part kept, as fractions (0 to 1) of

@@ -44,6 +44,19 @@ export async function ffmpeg(
 }
 
 /**
+ * A video's length and frame, read by ffmpeg from its URL's header (the file is not downloaded). With no
+ * output named, ffmpeg prints what it read and exits with an error, which is expected here.
+ */
+export async function videoInfo(url: string) {
+  const { stderr } = await run(ffmpegPath, ['-hide_banner', '-i', url]).catch((error: { stderr?: string }) => ({ stderr: error.stderr ?? '' }))
+  const [, hours, minutes, seconds] = stderr.match(/Duration: (\d+):(\d+):([\d.]+)/) ?? []
+  const [, width, height] = stderr.match(/Video: .*?, (\d+)x(\d+)/) ?? []
+  if (!seconds || !width) throw new Error(`Could not read the video ${url}`)
+
+  return { seconds: Number(hours) * 3600 + Number(minutes) * 60 + Number(seconds), width: Number(width), height: Number(height) }
+}
+
+/**
  * Puts an Animate's video on R2 with its SEO and Mina's credit written into the file first (the stream is
  * copied, never re-encoded), and returns its public URL and how the writing went, as `storeStill` does for a
  * picture. A video whose metadata cannot be written is still stored, without it.

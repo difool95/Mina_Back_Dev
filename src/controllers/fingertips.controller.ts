@@ -8,6 +8,7 @@ import { startCrop } from '../services/fingertips/fingertipsCrop.service.js'
 import { startGif } from '../services/fingertips/fingertipsGif.service.js'
 import { startNoBackground, startNoBackgroundAll } from '../services/fingertips/fingertipsNoBackground.service.js'
 import { startNoSubject, startNoSubjectAll } from '../services/fingertips/fingertipsNoSubject.service.js'
+import { startResolution } from '../services/fingertips/fingertipsResolution.service.js'
 import { startTweak } from '../services/fingertips/fingertipsTweak.service.js'
 import { startVectorize, startVectorizeAll } from '../services/fingertips/fingertipsVectorize.service.js'
 
@@ -92,6 +93,13 @@ export async function postCrop(req: Request, res: Response) {
     .refine(({ y, height }) => y + height <= 1, 'The box runs past the video')
 
   res.json(await startCrop(req.userId!, body.parse(req.body)))
+}
+
+/** Edit Resolution: the video on show (one of our R2 files) and the resolution it is made into. Priced by the service, from the video itself. */
+export async function postResolution(req: Request, res: Response) {
+  const body = z.object({ videoUrl: fingertipsBody.shape.imageUrl, resolution: z.enum(['720p', '1080p', '4k']) })
+
+  res.json(await startResolution(req.userId!, body.parse(req.body)))
 }
 
 /** Erase: the same body as Remove BG, with the mask drawn in the browser as a PNG data URL. */

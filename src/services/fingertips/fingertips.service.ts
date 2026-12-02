@@ -46,9 +46,9 @@ export async function startFingertips(
 
   // Checked before anything is written, so a refused edit leaves no rows behind.
   const creditsBefore = Number(customer.mg_credits ?? 0)
-  // Vectorize, Remove Subject and GIF have their own flat price; Tweak costs what its lane costs (only the flat tools have no lane).
+  // An upscale is priced per video; Vectorize, Remove Subject and GIF have their own flat price; Tweak costs what its lane costs (only the flat tools have no lane).
   const flat = FINGERTIPS_FLAT_TOOLS[tool]
-  const cost = flat ? flat.matchas : STILL_GENERATION_COSTS[request.lane!]
+  const cost = request.matchas ?? (flat ? flat.matchas : STILL_GENERATION_COSTS[request.lane!])
   if (creditsBefore < cost) throw new Error('Not enough matcha')
 
   const at = new Date().toISOString()
@@ -118,7 +118,7 @@ export async function startFingertips(
           mg_mma_status: 'done',
           mg_output_url: url,
           mg_meta: { seo, provenance },
-          mg_cost_data: costData(request.lane, spend, true, costRates()),
+          mg_cost_data: costData(request.lane, spend, true, costRates(), cost),
         }).catch(logMmaError),
       async (error) => {
         logMmaError(error)

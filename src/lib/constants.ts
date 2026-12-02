@@ -327,6 +327,8 @@ export const FINGERTIPS_TOOLS: Record<FingertipsTool, { folder: string; preserve
   eraser: { folder: 'eraser', preserveAlpha: true },
   gif: { folder: 'gif', preserveAlpha: false },
   crop: { folder: 'crop', preserveAlpha: false },
+  upscale: { folder: 'upscale', preserveAlpha: false },
+  downscale: { folder: 'downscale', preserveAlpha: false },
 }
 
 /** Erase's masks, beside the edit tools' folders: `fingertips/mask/<id>_mask_image.png`. */
@@ -414,11 +416,35 @@ export const CROP = {
   encode: ['-c:v', 'libx264', '-preset', 'medium', '-crf', '18', '-pix_fmt', 'yuv420p', '-c:a', 'copy', '-threads', '2', '-movflags', '+faststart'],
 } as const
 
-/** The edit tools sold at a flat price per picture rather than by lane. */
+/** Edit Resolution's targets, by the short side of the video they make (a 9:16 1080p is 1080 × 1920). */
+export const VIDEO_RESOLUTIONS = { '720p': 720, '1080p': 1080, '4k': 2160 } as const
+
+/**
+ * Edit Resolution to a higher resolution: Crystal on Replicate, which bills $0.10 per megapixel of the output
+ * per second at up to 30 fps (our videos are 24 fps). Sold per video, by its length: `matchasPer5s` for every
+ * 5 seconds, so `matchas` (the flat price) is never used.
+ */
+export const UPSCALE = {
+  provider: 'replicate',
+  model: 'philz1337x/crystal-video-upscaler',
+  matchas: 0,
+  matchasPer5s: { '720p': 0, '1080p': 2, '4k': 8 },
+  usdPerMegapixelSecond: 0.1,
+} as const
+
+/** Edit Resolution to a lower resolution: ffmpeg here, re-encoded as Crop's is, so free. */
+export const DOWNSCALE = { provider: 'mina', model: 'ffmpeg-static', matchas: 0, usd: 0 } as const
+
+/** The edit tools sold at a flat price per picture rather than by lane (an upscale is priced per video instead). */
 export const FINGERTIPS_FLAT_TOOLS: Partial<
-  Record<FingertipsTool, typeof VECTORIZE | typeof NO_SUBJECT | typeof NO_BACKGROUND | typeof EXPAND | typeof ERASE | typeof GIF | typeof CROP>
+  Record<
+    FingertipsTool,
+    typeof VECTORIZE | typeof NO_SUBJECT | typeof NO_BACKGROUND | typeof EXPAND | typeof ERASE | typeof GIF | typeof CROP | typeof UPSCALE | typeof DOWNSCALE
+  >
 > = {
   crop: CROP,
+  upscale: UPSCALE,
+  downscale: DOWNSCALE,
   vectorize: VECTORIZE,
   no_subject: NO_SUBJECT,
   no_background: NO_BACKGROUND,

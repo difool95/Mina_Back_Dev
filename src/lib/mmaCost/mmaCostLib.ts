@@ -210,13 +210,14 @@ function costSummary(
 }
 
 //This method is Creating the field `mg_cost_data` for a generation, which calculates the cost of a generation the profit of a generation and many other things.
-export function costData(lane: StillLane | undefined, spend: MmaSpend, isCharged: boolean, rates: CostRates): MmaCostData {
+//`charged` is what an edit priced per file (an upscale) was charged, as it has no flat price to read.
+export function costData(lane: StillLane | undefined, spend: MmaSpend, isCharged: boolean, rates: CostRates, charged?: number): MmaCostData {
   const providers = costProviders(spend)
   // Vectorize, Remove Subject and GIF have their own price and provider; a lane's engine is priced by the lane
   // (a tool with no lane is always a flat one).
   const image = spend.image
   const flat = image && 'tool' in image ? image : null
-  const matchas = isCharged ? (flat ? FINGERTIPS_FLAT_TOOLS[flat.tool]!.matchas : STILL_GENERATION_COSTS[lane!]) : 0
+  const matchas = isCharged ? (charged ?? (flat ? FINGERTIPS_FLAT_TOOLS[flat.tool]!.matchas : STILL_GENERATION_COSTS[lane!])) : 0
   const provider = flat ? (`fingertips_${flat.tool}` as const) : lane === 'niche' ? 'nanobanana' : 'openai'
 
   return costSummary(provider, providers, spend.image ? providers[0] : undefined, matchas, rates)
