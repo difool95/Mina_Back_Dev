@@ -92,15 +92,22 @@ async function pollVod<T>(what: string, read: () => Promise<T | undefined>) {
  * returned. Each step is VOD's own async job, polled until it is done; one that fails throws with VOD's word.
  */
 export async function interpolateVodFps(url: string, fps: number) {
-  const { JobId } = await openApi<{ JobId: string }>(VOD, '2023-01-01', 'UploadMediaByUrl', {
+  const upload = await openApi<{ Data: { JobId: string }[] }>(VOD, '2023-01-01', 'UploadMediaByUrl', {
     SpaceName: env.BYTEPLUS_VOD_SPACE,
     URLSets: [{ SourceUrl: url }],
   })
+  // One job per URL sent, in `Data`.
+  const JobId = upload.Data[0]?.JobId
+  if (!JobId) throw new Error(`BytePlus VOD gave no import job: ${JSON.stringify(upload)}`)
+  console.log(`[Edit FPS] 1/4 import asked of VOD (job ${JobId}) for ${url}`)
   const sourceVid = await pollVod('the import', async () => {
-    const { Data } = await openApi<{ Data: { MediaInfoList: { State: string; Vid: string }[] } }>(VOD, '2023-01-01', 'QueryUploadTaskInfo', {
+    const { Data } = await openApi<{ Data: { MediaInfoList: { State: string; Vid: string }[] | null; NotExistJobIds: string[] | null } }>(VOD, '2023-01-01', 'QueryUploadTaskInfo', {
       JobIds: JobId,
     }, 'GET')
-    const media = Data.MediaInfoList[0]
+    if (Data.NotExistJobIds?.includes(JobId)) throw new Error(`BytePlus VOD knows no import job ${JobId}`)
+    // Null until VOD has started the import: asked again.
+    const media = Data.MediaInfoList?.[0]
+    console.log(`[Edit FPS] 1/4 import: ${media?.State ?? 'not started yet'}${media?.Vid ? ` (vid ${media.Vid})` : ''}`)
     if (media?.State === 'failed') throw new Error('BytePlus VOD could not import the video')
     return media?.State === 'success' ? media.Vid : undefined
   })
@@ -112,15 +119,23 @@ export async function interpolateVodFps(url: string, fps: number) {
       Task: { Type: 'Enhance', Enhance: { Type: 'Moe', MoeEnhance: { Config: 'common', Target: { Fps: fps }, VideoStrategy: { EnhanceLevel: 'Fast' } } } },
     },
   })
-  const outputVid = await pollVod('the frame interpolation', async () => {
-    const execution = await openApi<{ Status: string; Output?: { Task?: { Enhance?: { Vid?: string } } } }>(VOD, '2025-07-01', 'GetExecution', { RunId }, 'GET')
+  console.log(`[Edit FPS] 2/4 frame interpolation to ${fps} fps started (run ${RunId})`)
+  // A finished Enhance is no new Vid: it is a new file of the source Vid, named by its FileId.
+  const outputFileId = await pollVod('the frame interpolation', async () => {
+    const execution = await openApi<{ Status: string; Output?: { Task?: { Enhance?: { FileId?: string } } } }>(VOD, '2025-07-01', 'GetExecution', { RunId }, 'GET')
+    console.log(`[Edit FPS] 2/4 frame interpolation: ${execution.Status}`, execution.Output ? JSON.stringify(execution.Output) : '')
     if (/fail|cancel/i.test(execution.Status)) throw new Error(`BytePlus VOD frame interpolation ${execution.Status}`)
-    return execution.Status === 'Success' ? execution.Output?.Task?.Enhance?.Vid : undefined
+    if (execution.Status !== 'Success') return undefined
+    const fileId = execution.Output?.Task?.Enhance?.FileId
+    if (!fileId) throw new Error(`BytePlus VOD frame interpolation succeeded with no file: ${JSON.stringify(execution.Output)}`)
+    return fileId
   })
+  console.log(`[Edit FPS] 3/4 interpolated file ready (file ${outputFileId} of vid ${sourceVid}), asking for its play URL`)
 
-  const { PlayInfoList } = await openApi<{ PlayInfoList: { MainPlayUrl: string }[] }>(VOD, '2023-01-01', 'GetPlayInfo', { Vid: outputVid, Format: 'mp4' }, 'GET')
-  const playUrl = PlayInfoList[0]?.MainPlayUrl
-  if (!playUrl) throw new Error(`BytePlus VOD gave no play URL for ${outputVid}`)
+  const { PlayInfoList } = await openApi<{ PlayInfoList: { FileId: string; MainPlayUrl: string }[] }>(VOD, '2023-01-01', 'GetPlayInfo', { Vid: sourceVid, Format: 'mp4' }, 'GET')
+  const playUrl = PlayInfoList.find((play) => play.FileId === outputFileId)?.MainPlayUrl
+  if (!playUrl) throw new Error(`BytePlus VOD gave no play URL for file ${outputFileId}: ${JSON.stringify(PlayInfoList)}`)
+  console.log(`[Edit FPS] 4/4 play URL received, copying to R2: ${playUrl}`)
 
   return playUrl
 }
