@@ -641,7 +641,7 @@ export interface MmaSpend {
     | { engine: 'nanobanana'; model: string; usage: GeminiUsage }
     | { engine: 'openai'; model: string; size: string; usage: GptImageUsage }
     // An edit tool on Replicate or Bria, priced per picture rather than per token; or made here with ffmpeg, for nothing.
-    | { engine: 'replicate' | 'bria' | 'ffmpeg' | 'vod'; tool: FingertipsTool; model: string; usd: number }
+    | { engine: 'replicate' | 'bria' | 'ffmpeg'; tool: FingertipsTool; model: string; usd: number }
     | null
 }
 

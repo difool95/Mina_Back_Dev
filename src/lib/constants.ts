@@ -400,15 +400,18 @@ export const GIF = {
   widths: [480, 1080],
 } as const
 
-/** BytePlus VOD's API versions: the Direct Edit calls, and the media ones (upload, playback). */
-export const VOD = { editVersion: '2025-01-01', mediaVersion: '2023-01-01' } as const
-
-/** Edit Crop: a video cut to a rectangle by BytePlus VOD's Direct Edit. No AI, so free. */
+/**
+ * Edit Crop: a video cut to a rectangle here, with ffmpeg (ffmpeg-static), so no AI and no third party: free.
+ * `encode` re-encodes the picture (the crop changes every frame) close to the source's quality (CRF 18, medium
+ * preset), keeps the sound as it is, caps ffmpeg's threads so one crop never takes every core, and puts the index
+ * first so the video plays before it has all loaded.
+ */
 export const CROP = {
-  provider: 'byteplus',
-  model: 'vod-direct-edit',
+  provider: 'mina',
+  model: 'ffmpeg-static',
   matchas: 0,
   usd: 0,
+  encode: ['-c:v', 'libx264', '-preset', 'medium', '-crf', '18', '-pix_fmt', 'yuv420p', '-c:a', 'copy', '-threads', '2', '-movflags', '+faststart'],
 } as const
 
 /** The edit tools sold at a flat price per picture rather than by lane. */
