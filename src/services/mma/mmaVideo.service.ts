@@ -43,17 +43,26 @@ export async function ffmpeg(
   }
 }
 
+/** A video's bytes, from its URL (an edit's input, or a provider's output copied to R2). */
+export async function readVideo(url: string) {
+  const response = await fetch(url)
+  if (!response.ok) throw new Error(`Could not read ${url} (${response.status})`)
+
+  return Buffer.from(await response.arrayBuffer())
+}
+
 /**
- * A video's length and frame, read by ffmpeg from its URL's header (the file is not downloaded). With no
+ * A video's length, frame and frame rate, read by ffmpeg from its URL's header (the file is not downloaded). With no
  * output named, ffmpeg prints what it read and exits with an error, which is expected here.
  */
 export async function videoInfo(url: string) {
   const { stderr } = await run(ffmpegPath, ['-hide_banner', '-i', url]).catch((error: { stderr?: string }) => ({ stderr: error.stderr ?? '' }))
   const [, hours, minutes, seconds] = stderr.match(/Duration: (\d+):(\d+):([\d.]+)/) ?? []
   const [, width, height] = stderr.match(/Video: .*?, (\d+)x(\d+)/) ?? []
+  const [, fps] = stderr.match(/Video: .*?, ([\d.]+) fps/) ?? []
   if (!seconds || !width) throw new Error(`Could not read the video ${url}`)
 
-  return { seconds: Number(hours) * 3600 + Number(minutes) * 60 + Number(seconds), width: Number(width), height: Number(height) }
+  return { seconds: Number(hours) * 3600 + Number(minutes) * 60 + Number(seconds), width: Number(width), height: Number(height), fps: Number(fps) }
 }
 
 /**

@@ -1,7 +1,7 @@
 import type { AspectRatio, MmaPlatform, MmaProvenance, MmaSeo, MmaSpend, StillLane } from './mma/mma.types.js'
 
-/** An edit tool of the studio's right panel, by its `mg_mma_vars.modelKey`: the picture tools, and the video's ones (Edit Resolution is `upscale` or `downscale`). */
-export type FingertipsTool = 'tweak' | 'vectorize' | 'no_subject' | 'no_background' | 'expand' | 'eraser' | 'gif' | 'crop' | 'upscale' | 'downscale'
+/** An edit tool of the studio's right panel, by its `mg_mma_vars.modelKey`: the picture tools, and the video's ones (Edit Resolution is `upscale` or `downscale`, Edit FPS `fps_up` or `fps_down`). */
+export type FingertipsTool = 'tweak' | 'vectorize' | 'no_subject' | 'no_background' | 'expand' | 'eraser' | 'gif' | 'crop' | 'upscale' | 'downscale' | 'fps_up' | 'fps_down'
 
 /**
  * What the shared edit code reads of a tool's request: the file edited, the lane for the tools priced by it,
@@ -13,6 +13,12 @@ export type FingertipsStart = Pick<FingertipsRequest, 'imageUrl' | 'maskUrl'> & 
 export interface ResolutionRequest {
   videoUrl: string
   resolution: '720p' | '1080p' | '4k'
+}
+
+/** Edit FPS (`POST /api/fingertips/fps`): the video, on our R2, and the frame rate it is made into. */
+export interface FpsRequest {
+  videoUrl: string
+  fps: 12 | 24 | 30 | 60 | 120
 }
 
 /**

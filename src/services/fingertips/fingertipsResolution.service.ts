@@ -1,18 +1,11 @@
 import { CROP, DOWNSCALE, UPSCALE, VIDEO_RESOLUTIONS } from '../../lib/constants.js'
-import { upscaleMatchas } from '../../lib/fingertips/fingertipsLib.js'
+import { lengthMatchas } from '../../lib/fingertips/fingertipsLib.js'
 import type { ResolutionRequest } from '../../types/fingertips.types.js'
 import { markStatus } from '../mma/mma.service.js'
-import { ffmpeg, videoInfo } from '../mma/mmaVideo.service.js'
+import { ffmpeg, readVideo, videoInfo } from '../mma/mmaVideo.service.js'
 import { putObject } from '../r2.service.js'
 import { replicateRun } from '../thirdPartyClients/replicate.client.js'
 import { startFingertips } from './fingertips.service.js'
-
-async function readVideo(url: string) {
-  const response = await fetch(url)
-  if (!response.ok) throw new Error(`Could not read ${url} (${response.status})`)
-
-  return Buffer.from(await response.arrayBuffer())
-}
 
 //This method starts an Edit Resolution: the video on show made into `resolution`, by the short side of its frame. The video is read here rather than
 //trusted from the studio, as its length sets the price. Higher: Crystal on Replicate, charged per video by its length (the studio's tooltip says how much).
@@ -45,7 +38,7 @@ export async function startResolution(userId: string, { videoUrl, resolution }: 
 
   const scale = to / from
 
-  return startFingertips(userId, 'upscale', { imageUrl: videoUrl, matchas: upscaleMatchas(resolution, seconds) }, async (run) => {
+  return startFingertips(userId, 'upscale', { imageUrl: videoUrl, matchas: lengthMatchas(UPSCALE.matchasPer5s[resolution], seconds) }, async (run) => {
     markStatus(run.generationId, 'generating')
     const upscaledUrl = await replicateRun(UPSCALE.model, { video: videoUrl, scale_factor: scale })
     const megapixels = (width * scale * height * scale) / 1_000_000

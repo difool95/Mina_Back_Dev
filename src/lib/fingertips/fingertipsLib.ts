@@ -1,5 +1,5 @@
-import type { FingertipsMmaVars, FingertipsTool, ResolutionRequest } from '../../types/fingertips.types.js'
-import { FINGERTIPS_EXPAND_QUALITY, FINGERTIPS_IMAGE_WIDTH, UPSCALE } from '../constants.js'
+import type { FingertipsMmaVars, FingertipsTool } from '../../types/fingertips.types.js'
+import { FINGERTIPS_EXPAND_QUALITY, FINGERTIPS_IMAGE_WIDTH } from '../constants.js'
 import { plainImage } from '../mmaStep1/mmaCreateAssetsLib.js'
 
 /** The system prompt of Tweak's prompter (`still_tweak_one_shot`): it reads the picture and the user's note, and writes the edit prompt. */
@@ -62,9 +62,10 @@ export function fingertipsFullSizeImageUrl(publicBaseUrl: string, url: string) {
   return `${publicBaseUrl}/cdn-cgi/image/quality=${FINGERTIPS_EXPAND_QUALITY},format=jpeg/${path}`
 }
 
-//Edit Resolution's price for an upscale: `matchasPer5s` for every 5 seconds of the video, to the tenth of a matcha (the studio's tooltip says the same).
-export function upscaleMatchas(resolution: ResolutionRequest['resolution'], seconds: number) {
-  return Math.round((seconds / 5) * UPSCALE.matchasPer5s[resolution] * 10) / 10
+//The price of an edit sold by the video's length (an upscale, a higher frame rate): `matchasPer5s` for every 5 seconds of it, to the tenth of a
+//matcha (the studio's tooltip says the same).
+export function lengthMatchas(matchasPer5s: number, seconds: number) {
+  return Math.round((seconds / 5) * matchasPer5s * 10) / 10
 }
 
 //This method is used to generate the mma vars for fingertips tools, it takes the input url, model key and preserve alpha flag and returns the mma vars object.

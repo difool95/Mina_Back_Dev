@@ -329,6 +329,8 @@ export const FINGERTIPS_TOOLS: Record<FingertipsTool, { folder: string; preserve
   crop: { folder: 'crop', preserveAlpha: false },
   upscale: { folder: 'upscale', preserveAlpha: false },
   downscale: { folder: 'downscale', preserveAlpha: false },
+  fps_up: { folder: 'fps_up', preserveAlpha: false },
+  fps_down: { folder: 'fps_down', preserveAlpha: false },
 }
 
 /** Erase's masks, beside the edit tools' folders: `fingertips/mask/<id>_mask_image.png`. */
@@ -435,16 +437,43 @@ export const UPSCALE = {
 /** Edit Resolution to a lower resolution: ffmpeg here, re-encoded as Crop's is, so free. */
 export const DOWNSCALE = { provider: 'mina', model: 'ffmpeg-static', matchas: 0, usd: 0 } as const
 
+/** Edit FPS's targets, in frames a second. */
+export const VIDEO_FPS = [12, 24, 30, 60, 120] as const
+
+/**
+ * Edit FPS to a higher frame rate: BytePlus VOD's video enhancement (AI frame interpolation) at its Fast tier,
+ * billed per minute of the output by its resolution and frame rate (`usdPerMinute`, by the short side, then the
+ * fps band: up to 30, 60, 120). Sold per video, by its length: `matchasPer5s` for every 5 seconds, so `matchas`
+ * (the flat price) is never used. A 4K at 120 fps costs $0.28 every 5 s, under the 1 matcha (£0.50 bulk) it sells for.
+ */
+export const FPS_UP = {
+  provider: 'byteplus',
+  model: 'byteplus-vod-enhance-fast',
+  matchas: 0,
+  matchasPer5s: { 12: 0, 24: 0.2, 30: 0.2, 60: 0.5, 120: 1 },
+  usdPerMinute: {
+    720: { 30: 0.1033, 60: 0.2066, 120: 0.4132 },
+    1080: { 30: 0.2066, 60: 0.4132, 120: 0.8264 },
+    1440: { 30: 0.4132, 60: 0.8264, 120: 1.6528 },
+    2160: { 30: 0.8264, 60: 1.6528, 120: 3.3056 },
+  },
+} as const
+
+/** Edit FPS to a lower frame rate: ffmpeg here, re-encoded as Crop's is, so free. */
+export const FPS_DOWN = { provider: 'mina', model: 'ffmpeg-static', matchas: 0, usd: 0 } as const
+
 /** The edit tools sold at a flat price per picture rather than by lane (an upscale is priced per video instead). */
 export const FINGERTIPS_FLAT_TOOLS: Partial<
   Record<
     FingertipsTool,
-    typeof VECTORIZE | typeof NO_SUBJECT | typeof NO_BACKGROUND | typeof EXPAND | typeof ERASE | typeof GIF | typeof CROP | typeof UPSCALE | typeof DOWNSCALE
+    typeof VECTORIZE | typeof NO_SUBJECT | typeof NO_BACKGROUND | typeof EXPAND | typeof ERASE | typeof GIF | typeof CROP | typeof UPSCALE | typeof DOWNSCALE | typeof FPS_UP | typeof FPS_DOWN
   >
 > = {
   crop: CROP,
   upscale: UPSCALE,
   downscale: DOWNSCALE,
+  fps_up: FPS_UP,
+  fps_down: FPS_DOWN,
   vectorize: VECTORIZE,
   no_subject: NO_SUBJECT,
   no_background: NO_BACKGROUND,

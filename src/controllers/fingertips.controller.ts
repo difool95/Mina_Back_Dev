@@ -8,6 +8,7 @@ import { startCrop } from '../services/fingertips/fingertipsCrop.service.js'
 import { startGif } from '../services/fingertips/fingertipsGif.service.js'
 import { startNoBackground, startNoBackgroundAll } from '../services/fingertips/fingertipsNoBackground.service.js'
 import { startNoSubject, startNoSubjectAll } from '../services/fingertips/fingertipsNoSubject.service.js'
+import { startFps } from '../services/fingertips/fingertipsFps.service.js'
 import { startResolution } from '../services/fingertips/fingertipsResolution.service.js'
 import { startTweak } from '../services/fingertips/fingertipsTweak.service.js'
 import { startVectorize, startVectorizeAll } from '../services/fingertips/fingertipsVectorize.service.js'
@@ -100,6 +101,13 @@ export async function postResolution(req: Request, res: Response) {
   const body = z.object({ videoUrl: fingertipsBody.shape.imageUrl, resolution: z.enum(['720p', '1080p', '4k']) })
 
   res.json(await startResolution(req.userId!, body.parse(req.body)))
+}
+
+/** Edit FPS: the video on show (one of our R2 files) and the frame rate it is made into. Priced by the service, from the video itself. */
+export async function postFps(req: Request, res: Response) {
+  const body = z.object({ videoUrl: fingertipsBody.shape.imageUrl, fps: z.union([z.literal(12), z.literal(24), z.literal(30), z.literal(60), z.literal(120)]) })
+
+  res.json(await startFps(req.userId!, body.parse(req.body)))
 }
 
 /** Erase: the same body as Remove BG, with the mask drawn in the browser as a PNG data URL. */
