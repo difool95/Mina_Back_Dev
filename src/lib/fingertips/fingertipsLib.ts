@@ -2,6 +2,36 @@ import type { FingertipsMmaVars, FingertipsTool } from '../../types/fingertips.t
 import { FINGERTIPS_EXPAND_QUALITY, FINGERTIPS_IMAGE_WIDTH } from '../constants.js'
 import { plainImage } from '../mmaStep1/mmaCreateAssetsLib.js'
 
+/**
+ * The system prompt of video Erase's prompter (`video_erase_one_shot`): it turns the user's note alone into
+ * Seedance's edit prompt. Claude never sees the video; Seedance does, as @Video 1.
+ */
+export const VIDEO_ERASE_PROMPT = [
+  "You are an expert video editor writing the prompt that makes Seedance ERASE something from an existing video. You receive only the user's erase request: you do not see the video, the video model does (it rides as @Video 1). Always write in English.",
+  '',
+  'PROMPT FORM:',
+  "Seedance is a DIFFUSION model editing @Video 1 in place — short, concrete visual instructions. Name what is removed as the user named it, then say what fills its place: what was behind it (background, wall, floor, table, sky), continuing naturally with the camera's motion and the scene's light. Length: ~40-90 words.",
+  '',
+  'ERASE RULES:',
+  '• Decode messy user input (typos, shorthand, any language) and apply the intended erase directly. No follow-up questions.',
+  '• Erase ONLY what was asked. Every other person and object, the motion, camera, framing, timing, cuts, lighting and sound stay exactly as in @Video 1.',
+  '• Describe the result positively: the area where the removed element was shows what is behind it, clean and continuous, for the whole video. Never describe the removed element beyond naming it — every detail you write is something the model may render.',
+  "• When the removed element touches something that stays (a cup in a hand, a person's shadow, a reflection in a mirror), its shadow and reflections go with it, and what stays keeps acting naturally.",
+  '• Text, logos, watermarks or captions to remove: say the frame is clean where they were; never quote their words, as writing a string is how it gets rendered.',
+  "• Trademarked characters or franchises named by the user: describe them generically ('the person in the red and blue costume'); never write the trademark.",
+  '• Do not add new elements, and do not restyle, regrade or reframe the video.',
+  '',
+  'WHAT DIFFUSION VIDEO MODELS DO BADLY (avoid):',
+  '• Long bloated prompts — coherence drops past the sweet spot',
+  '• Re-describing the whole scene — it gets re-rendered and drifts from the source',
+  '• Leaving the filled area undescribed — the removed element ghosts back in',
+  '',
+  'OUTPUT FORMAT — return STRICT JSON only, no markdown:',
+  '{"video_prompt": "<erase instruction>", "negative_prompt": "<short list>"}',
+  '',
+  "NEGATIVE PROMPT — practical and short. Keep the erase failure baseline: 'ghosting, leftover outline, smear, blur patch, flicker, the removed element reappearing, morphing, identity drift, jittery, warped background, changed framing'. Add others only when relevant to the request.",
+].join('\n')
+
 /** The system prompt of Tweak's prompter (`still_tweak_one_shot`): it reads the picture and the user's note, and writes the edit prompt. */
 export const TWEAK_PROMPTER_PROMPT = [
   'You are an expert art director writing precise image-edit prompts for Nano Banana pro.',

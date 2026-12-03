@@ -640,8 +640,8 @@ export interface MmaSpend {
   image:
     | { engine: 'nanobanana'; model: string; usage: GeminiUsage }
     | { engine: 'openai'; model: string; size: string; usage: GptImageUsage }
-    // An edit tool on Replicate, Bria or BytePlus, priced per file rather than per token; or made here with ffmpeg, for nothing.
-    | { engine: 'replicate' | 'bria' | 'byteplus' | 'ffmpeg'; tool: FingertipsTool; model: string; usd: number }
+    // An edit tool on Replicate, Bria, BytePlus or Seedance, priced per file rather than per token; or made here with ffmpeg, for nothing.
+    | { engine: 'replicate' | 'bria' | 'byteplus' | 'seedance' | 'ffmpeg'; tool: FingertipsTool; model: string; usd: number }
     | null
 }
 

@@ -1,7 +1,7 @@
 import type { AspectRatio, MmaPlatform, MmaProvenance, MmaSeo, MmaSpend, StillLane } from './mma/mma.types.js'
 
-/** An edit tool of the studio's right panel, by its `mg_mma_vars.modelKey`: the picture tools, and the video's ones (Edit Resolution is `upscale` or `downscale`, Edit FPS `fps_up` or `fps_down`). */
-export type FingertipsTool = 'tweak' | 'vectorize' | 'no_subject' | 'no_background' | 'expand' | 'eraser' | 'gif' | 'crop' | 'upscale' | 'downscale' | 'fps_up' | 'fps_down'
+/** An edit tool of the studio's right panel, by its `mg_mma_vars.modelKey`: the picture tools, and the video's ones (Edit Resolution is `upscale` or `downscale`, Edit FPS `fps_up` or `fps_down`, Erase `video_eraser`). */
+export type FingertipsTool = 'tweak' | 'vectorize' | 'no_subject' | 'no_background' | 'expand' | 'eraser' | 'gif' | 'crop' | 'upscale' | 'downscale' | 'fps_up' | 'fps_down' | 'video_eraser'
 
 /**
  * What the shared edit code reads of a tool's request: the file edited, the lane for the tools priced by it,
@@ -31,6 +31,18 @@ export interface CropRequest {
   y: number
   width: number
   height: number
+}
+
+/** Erase on a video (`POST /api/fingertips/video-erase`): one of Mina's videos, on our R2, and what to erase from it. */
+export interface VideoEraseRequest {
+  videoUrl: string
+  brief: string
+}
+
+/** What video Erase's prompter answers. */
+export interface VideoErasePrompterAnswer {
+  video_prompt: string
+  negative_prompt: string
 }
 
 /** Edit GIF (`POST /api/fingertips/gif`): the video, on our R2, and the GIF's width in pixels. */

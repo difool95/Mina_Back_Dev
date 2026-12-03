@@ -331,6 +331,7 @@ export const FINGERTIPS_TOOLS: Record<FingertipsTool, { folder: string; preserve
   downscale: { folder: 'downscale', preserveAlpha: false },
   fps_up: { folder: 'fps_up', preserveAlpha: false },
   fps_down: { folder: 'fps_down', preserveAlpha: false },
+  video_eraser: { folder: 'video_eraser', preserveAlpha: false },
 }
 
 /** Erase's masks, beside the edit tools' folders: `fingertips/mask/<id>_mask_image.png`. */
@@ -462,13 +463,28 @@ export const FPS_UP = {
 /** Edit FPS to a lower frame rate: ffmpeg here, re-encoded as Crop's is, so free. */
 export const FPS_DOWN = { provider: 'mina', model: 'ffmpeg-static', matchas: 0, usd: 0 } as const
 
+/**
+ * Erase on a video: Seedance edits one of Mina's videos, sold as an Animate of its length at its resolution
+ * (`animateCost`), so `matchas` (the flat price) is never used.
+ */
+export const VIDEO_ERASE = { provider: 'seedance', model: SEEDANCE.model, matchas: 0 } as const
+
+//THIS IS THE AGENT THAT WRITES VIDEO ERASE'S SEEDANCE PROMPT FROM THE USER'S NOTE ALONE (IT NEVER SEES THE VIDEO).
+export const VIDEO_ERASE_PROMPTER = {
+  key: 'video_erase_one_shot',
+  model: 'claude-opus-5-5',
+  maxTokens: 2000,
+  effort: 'medium',
+} as const
+
 /** The edit tools sold at a flat price per picture rather than by lane (an upscale is priced per video instead). */
 export const FINGERTIPS_FLAT_TOOLS: Partial<
   Record<
     FingertipsTool,
-    typeof VECTORIZE | typeof NO_SUBJECT | typeof NO_BACKGROUND | typeof EXPAND | typeof ERASE | typeof GIF | typeof CROP | typeof UPSCALE | typeof DOWNSCALE | typeof FPS_UP | typeof FPS_DOWN
+    typeof VECTORIZE | typeof NO_SUBJECT | typeof NO_BACKGROUND | typeof EXPAND | typeof ERASE | typeof GIF | typeof CROP | typeof UPSCALE | typeof DOWNSCALE | typeof FPS_UP | typeof FPS_DOWN | typeof VIDEO_ERASE
   >
 > = {
+  video_eraser: VIDEO_ERASE,
   crop: CROP,
   upscale: UPSCALE,
   downscale: DOWNSCALE,
