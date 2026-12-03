@@ -477,8 +477,20 @@ async function runAnimatePipeline(
   await insertStep(passId, generationId, ++stepNo, 'knowledge_files', knowledge.payload)
 
   // Kept in the shared state, where the Animate Director puts it. Only logged when the write fails.
+  // The request rides along under the old system's keys (a clip's resolution under `mode`), for the profile's Re-create.
   const vars = {
+    mode: 'video',
     inputs: {
+      brief: request.brief,
+      video_lane: request.lane,
+      mode: request.resolution,
+      aspect_ratio: request.aspectRatio,
+      platform: request.platform,
+      duration_sec: request.durationSeconds,
+      generate_audio: request.isSoundOn,
+      image_urls: request.images,
+      videos: request.videos,
+      audios: request.audios,
       start_image_url: startImage,
       end_image_url: plan.end_image_url,
       frame_reference_image_urls: plan.frame_reference_image_urls,
