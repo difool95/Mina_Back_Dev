@@ -1,6 +1,6 @@
 import { Router } from 'express'
 
-import { postCrop, postErase, postExpand, postFps, postGif, postNoBackground, postNoBackgroundAll, postNoSubject, postNoSubjectAll, postResolution, postTweak, postVectorize, postVectorizeAll, postVideoErase } from '../controllers/fingertips.controller.js'
+import { postCrop, postErase, postExpand, postFps, postGif, postNoBackground, postNoBackgroundAll, postNoSubject, postNoSubjectAll, postResolution, postTweak, postVectorize, postVectorizeAll, postVideoErase, postVideoTweak } from '../controllers/fingertips.controller.js'
 import { requireUser } from '../middlewares/auth.middleware.js'
 import { mmaErrorLogger } from '../middlewares/error.middleware.js'
 
@@ -21,6 +21,7 @@ fingertipsRouter.post('/crop', requireUser, postCrop)
 fingertipsRouter.post('/resolution', requireUser, postResolution)
 fingertipsRouter.post('/fps', requireUser, postFps)
 fingertipsRouter.post('/video-erase', requireUser, postVideoErase)
+fingertipsRouter.post('/video-tweak', requireUser, postVideoTweak)
 
 // Last, so it sees the error of every edit route above.
 fingertipsRouter.use(mmaErrorLogger)

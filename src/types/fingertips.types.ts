@@ -1,7 +1,10 @@
 import type { AspectRatio, MmaPlatform, MmaProvenance, MmaSeo, MmaSpend, StillLane } from './mma/mma.types.js'
 
-/** An edit tool of the studio's right panel, by its `mg_mma_vars.modelKey`: the picture tools, and the video's ones (Edit Resolution is `upscale` or `downscale`, Edit FPS `fps_up` or `fps_down`, Erase `video_eraser`). */
-export type FingertipsTool = 'tweak' | 'vectorize' | 'no_subject' | 'no_background' | 'expand' | 'eraser' | 'gif' | 'crop' | 'upscale' | 'downscale' | 'fps_up' | 'fps_down' | 'video_eraser'
+/** An edit tool of the studio's right panel, by its `mg_mma_vars.modelKey`: the picture tools, and the video's ones (Edit Resolution is `upscale` or `downscale`, Edit FPS `fps_up` or `fps_down`, Erase `video_eraser`, Tweak `video_tweak`). */
+export type FingertipsTool = 'tweak' | 'vectorize' | 'no_subject' | 'no_background' | 'expand' | 'eraser' | 'gif' | 'crop' | 'upscale' | 'downscale' | 'fps_up' | 'fps_down' | 'video_eraser' | 'video_tweak'
+
+/** The video tools Seedance renders: Erase and Tweak. */
+export type VideoEditTool = Extract<FingertipsTool, 'video_eraser' | 'video_tweak'>
 
 /**
  * What the shared edit code reads of a tool's request: the file edited, the lane for the tools priced by it,
@@ -33,16 +36,18 @@ export interface CropRequest {
   height: number
 }
 
-/** Erase on a video (`POST /api/fingertips/video-erase`): one of Mina's videos, on our R2, and what to erase from it. */
-export interface VideoEraseRequest {
+/** Erase or Tweak on a video (`POST /api/fingertips/video-erase` or `video-tweak`): one of Mina's videos, on our R2, and the user's note. */
+export interface VideoEditRequest {
   videoUrl: string
   brief: string
 }
 
-/** What video Erase's prompter answers. */
-export interface VideoErasePrompterAnswer {
+/** What the video edit prompter answers. Only Tweak's says what becomes of the sound; Erase always keeps it. */
+export interface VideoEditPrompterAnswer {
   video_prompt: string
   negative_prompt: string
+  /** keep: the video's own soundtrack; new: the sound the prompt describes; none: silence. */
+  audio?: 'keep' | 'new' | 'none'
 }
 
 /** Edit GIF (`POST /api/fingertips/gif`): the video, on our R2, and the GIF's width in pixels. */

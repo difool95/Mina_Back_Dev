@@ -332,6 +332,7 @@ export const FINGERTIPS_TOOLS: Record<FingertipsTool, { folder: string; preserve
   fps_up: { folder: 'fps_up', preserveAlpha: false },
   fps_down: { folder: 'fps_down', preserveAlpha: false },
   video_eraser: { folder: 'video_eraser', preserveAlpha: false },
+  video_tweak: { folder: 'video_tweak', preserveAlpha: false },
 }
 
 /** Erase's masks, beside the edit tools' folders: `fingertips/mask/<id>_mask_image.png`. */
@@ -464,14 +465,14 @@ export const FPS_UP = {
 export const FPS_DOWN = { provider: 'mina', model: 'ffmpeg-static', matchas: 0, usd: 0 } as const
 
 /**
- * Erase on a video: Seedance edits one of Mina's videos, sold as an Animate of its length at its resolution
- * (`animateCost`), so `matchas` (the flat price) is never used.
+ * Erase and Tweak on a video: Seedance edits one of Mina's videos, sold as an Animate of its length at its
+ * resolution (`animateCost`), so `matchas` (the flat price) is never used.
  */
-export const VIDEO_ERASE = { provider: 'seedance', model: SEEDANCE.model, matchas: 0 } as const
+export const VIDEO_EDIT = { provider: 'seedance', model: SEEDANCE.model, matchas: 0 } as const
 
-//THIS IS THE AGENT THAT WRITES VIDEO ERASE'S SEEDANCE PROMPT FROM THE USER'S NOTE ALONE (IT NEVER SEES THE VIDEO).
-export const VIDEO_ERASE_PROMPTER = {
-  key: 'video_erase_one_shot',
+//THIS IS THE AGENT THAT WRITES THE SEEDANCE PROMPT OF ERASE AND TWEAK ON A VIDEO FROM THE USER'S NOTE ALONE (IT NEVER SEES THE VIDEO),
+//WITH `video_erase_one_shot` OR `video_tweak_one_shot` AS ITS SYSTEM PROMPT.
+export const VIDEO_EDIT_PROMPTER = {
   model: 'claude-opus-5-5',
   maxTokens: 2000,
   effort: 'medium',
@@ -481,10 +482,11 @@ export const VIDEO_ERASE_PROMPTER = {
 export const FINGERTIPS_FLAT_TOOLS: Partial<
   Record<
     FingertipsTool,
-    typeof VECTORIZE | typeof NO_SUBJECT | typeof NO_BACKGROUND | typeof EXPAND | typeof ERASE | typeof GIF | typeof CROP | typeof UPSCALE | typeof DOWNSCALE | typeof FPS_UP | typeof FPS_DOWN | typeof VIDEO_ERASE
+    typeof VECTORIZE | typeof NO_SUBJECT | typeof NO_BACKGROUND | typeof EXPAND | typeof ERASE | typeof GIF | typeof CROP | typeof UPSCALE | typeof DOWNSCALE | typeof FPS_UP | typeof FPS_DOWN | typeof VIDEO_EDIT
   >
 > = {
-  video_eraser: VIDEO_ERASE,
+  video_eraser: VIDEO_EDIT,
+  video_tweak: VIDEO_EDIT,
   crop: CROP,
   upscale: UPSCALE,
   downscale: DOWNSCALE,

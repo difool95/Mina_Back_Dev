@@ -12,7 +12,7 @@ import { startFps } from '../services/fingertips/fingertipsFps.service.js'
 import { startResolution } from '../services/fingertips/fingertipsResolution.service.js'
 import { startTweak } from '../services/fingertips/fingertipsTweak.service.js'
 import { startVectorize, startVectorizeAll } from '../services/fingertips/fingertipsVectorize.service.js'
-import { startVideoErase } from '../services/fingertips/fingertipsVideoErase.service.js'
+import { startVideoEdit } from '../services/fingertips/fingertipsVideoEdit.service.js'
 
 const fingertipsBody = z.object({
   // One of our R2 files, never a URL of the browser's choosing, which the API would go and fetch.
@@ -111,11 +111,15 @@ export async function postFps(req: Request, res: Response) {
   res.json(await startFps(req.userId!, body.parse(req.body)))
 }
 
-/** Erase on a video: the video on show (one of our R2 files) and what to erase from it. Priced by the service, from the video itself. */
-export async function postVideoErase(req: Request, res: Response) {
-  const body = z.object({ videoUrl: fingertipsBody.shape.imageUrl, brief: fingertipsBody.shape.brief })
+/** Erase and Tweak on a video: the video on show (one of our R2 files) and the user's note. Priced by the service, from the video itself. */
+const videoEditBody = z.object({ videoUrl: fingertipsBody.shape.imageUrl, brief: fingertipsBody.shape.brief })
 
-  res.json(await startVideoErase(req.userId!, body.parse(req.body)))
+export async function postVideoErase(req: Request, res: Response) {
+  res.json(await startVideoEdit(req.userId!, 'video_eraser', videoEditBody.parse(req.body)))
+}
+
+export async function postVideoTweak(req: Request, res: Response) {
+  res.json(await startVideoEdit(req.userId!, 'video_tweak', videoEditBody.parse(req.body)))
 }
 
 /** Erase: the same body as Remove BG, with the mask drawn in the browser as a PNG data URL. */
