@@ -42,6 +42,7 @@ export interface PromptFileVars {
     duration_sec?: number
     generate_audio?: boolean
     image_urls?: string[]
+    memory_image_urls?: string[]
     videos?: TimedUpload[]
     audios?: TimedUpload[]
   }

@@ -489,6 +489,8 @@ async function runAnimatePipeline(
       duration_sec: request.durationSeconds,
       generate_audio: request.isSoundOn,
       image_urls: request.images,
+      // The brand memories' pictures it was sent, which a prompt file carries as uploads.
+      memory_image_urls: request.brandMemories.flatMap((memory) => memory.images),
       videos: request.videos,
       audios: request.audios,
       start_image_url: startImage,

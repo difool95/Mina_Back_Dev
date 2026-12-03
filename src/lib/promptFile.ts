@@ -25,7 +25,8 @@ export function promptFileInputs(vars: PromptFileVars): PromptFileInputs {
       resolution: inputs?.mode ?? vars.meta?.billing?.resolution,
       durationSeconds: inputs?.duration_sec ?? vars.meta?.billing?.duration_sec,
       isSoundOn: inputs?.generate_audio,
-      images: inputs?.image_urls,
+      // The brand memories' pictures come back as uploads, after the user's own.
+      images: [...(inputs?.image_urls ?? []), ...(inputs?.memory_image_urls ?? [])],
       videos: inputs?.videos,
       audios: inputs?.audios,
     }),
@@ -33,10 +34,12 @@ export function promptFileInputs(vars: PromptFileVars): PromptFileInputs {
     lane: vars.inputs?.still_lane ?? 'niche',
     platform: vars.inputs?.platform ?? 'tiktok',
     aspectRatio: vars.inputs?.aspect_ratio ?? '9:16',
-    // Brand memory pictures are not uploads: the file reopens with what was uploaded only.
-    uploads: (vars.meta?.create_asset_plan?.items ?? []).flatMap((item) =>
-      item.origin === 'memory' ? [] : [{ kind: KIND_BY_HINT[item.slot_hint]!, url: plainImage(item.url), origin: item.origin }],
-    ),
+    // Brand memory pictures come back as uploads, in the pill step 1 put them in.
+    uploads: (vars.meta?.create_asset_plan?.items ?? []).map((item) => ({
+      kind: KIND_BY_HINT[item.slot_hint]!,
+      url: plainImage(item.url),
+      origin: item.origin === 'memory' ? 'upload' : item.origin,
+    })),
   }
 }
 
