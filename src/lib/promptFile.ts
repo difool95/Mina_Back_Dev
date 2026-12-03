@@ -16,7 +16,19 @@ const KIND_BY_HINT = Object.fromEntries(
 
 
 export function promptFileInputs(vars: PromptFileVars): PromptFileInputs {
+  const inputs = vars.inputs
+  const animate = vars.mode === 'video' || Boolean(vars.meta?.billing?.resolution)
+
   return {
+    mode: animate ? 'animate' : 'create',
+    ...(animate && {
+      resolution: inputs?.mode ?? vars.meta?.billing?.resolution,
+      durationSeconds: inputs?.duration_sec ?? vars.meta?.billing?.duration_sec,
+      isSoundOn: inputs?.generate_audio,
+      images: inputs?.image_urls,
+      videos: inputs?.videos,
+      audios: inputs?.audios,
+    }),
     brief: vars.inputs?.brief ?? '',
     lane: vars.inputs?.still_lane ?? 'niche',
     platform: vars.inputs?.platform ?? 'tiktok',
