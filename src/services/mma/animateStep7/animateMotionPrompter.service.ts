@@ -63,6 +63,7 @@ export async function runMotionPrompter(job: Job) {
 
     const text = message.content.map((block) => (block.type === 'text' ? block.text : '')).join('')
     payload.raw = text
+    if (message.stop_reason === 'max_tokens') throw new Error("The motion prompter's answer was cut off (max_tokens)")
     // Asked for bare JSON; anything Claude puts around the object is dropped.
     const answer: MotionPrompterAnswer = JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1) || '{}')
     if (!answer.video_prompt?.trim()) throw new Error(`The motion prompter answered without a prompt (${message.stop_reason})`)

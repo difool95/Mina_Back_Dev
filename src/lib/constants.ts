@@ -144,7 +144,9 @@ export const GEMINI_FILE_POLL = { everyMs: 2000, maxChecks: 90 } as const
 export const MOTION_PROMPTER = {
   key: 'motion_animate_prompter',
   model: 'claude-opus-5-5',
-  maxTokens: 12000,
+  // Its thinking counts too, and a long answer with many images ran past 12000. Kept under ~21000, past which the
+  // SDK refuses a request that is not streamed.
+  maxTokens: 20000,
   effort: 'medium',
 } as const
 
