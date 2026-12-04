@@ -89,8 +89,8 @@ export const ANIMATE_VISION = {
   key: 'animate_vision',
   model: 'claude-sonnet-5',
   effort: 'low',
-  // The old call's limit: one run with 5 frames already answered in about 3,000 tokens.
-  maxTokens: 12000,
+  // One run with 5 frames answered in about 3,000 tokens; the answer grows with every image, so room for 30.
+  maxTokens: 32000,
   briefMaxChars: 8000,
   transcriptExcerptChars: 400,
   cameraEvidenceScenes: 12,
@@ -144,9 +144,8 @@ export const GEMINI_FILE_POLL = { everyMs: 2000, maxChecks: 90 } as const
 export const MOTION_PROMPTER = {
   key: 'motion_animate_prompter',
   model: 'claude-opus-5-5',
-  // Its thinking counts too, and a long answer with many images ran past 12000. Kept under ~21000, past which the
-  // SDK refuses a request that is not streamed.
-  maxTokens: 20000,
+  // Its thinking counts too, and the answer grows with every image: 8 images ran past 12000. Room for 30 (askClaude streams).
+  maxTokens: 40000,
   effort: 'medium',
 } as const
 

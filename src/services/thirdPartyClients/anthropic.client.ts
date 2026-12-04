@@ -12,7 +12,8 @@ export const anthropic = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY })
  * `knowledgeFiles` names the guides the system prompt carries.
  */
 export async function askClaude(request: Anthropic.MessageCreateParamsNonStreaming, knowledgeFiles: string[]) {
-  const message = await anthropic.messages.create(request)
+  // Streamed, then read whole: the SDK refuses a request that is not streamed past ~21,000 tokens.
+  const message = await anthropic.messages.stream(request).finalMessage()
   const { usage } = message
   const cacheRead = usage.cache_read_input_tokens ?? 0
   const cacheCreation = usage.cache_creation_input_tokens ?? 0
