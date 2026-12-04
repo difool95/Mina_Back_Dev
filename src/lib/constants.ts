@@ -103,15 +103,16 @@ export const ASPECT_SAFETY_TOLERANCE = 1.15
 
 /**
  * Animate's step 9: the Seedance 2.5 render. Seedance expires a task not done within `taskExpiresSeconds`
- * (30 minutes), so a render Mina stopped waiting for is never delivered and billed after its refund; its task
- * is checked every `pollEveryMs` up to `maxPolls` times, a little longer than that. The asset library is
- * waited for at most `libraryGateMs` before it; the prompt sent must stay under `promptMaxChars`.
+ * (1 hour, the shortest it accepts for video), so a render Mina stopped waiting for is never delivered and
+ * billed after its refund; its task is checked every `pollEveryMs` up to `maxPolls` times, a little longer
+ * than that. The asset library is waited for at most `libraryGateMs` before it; the prompt sent must stay
+ * under `promptMaxChars`.
  */
 export const SEEDANCE = {
   model: 'dreamina-seedance-2-5-260628',
-  taskExpiresSeconds: 1800,
+  taskExpiresSeconds: 3600,
   pollEveryMs: 10_000,
-  maxPolls: 190,
+  maxPolls: 370,
   libraryGateMs: 90_000,
   promptMaxChars: 14_000,
 } as const
