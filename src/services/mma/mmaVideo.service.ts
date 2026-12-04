@@ -56,11 +56,14 @@ export async function readVideo(url: string) {
  * output named, ffmpeg prints what it read and exits with an error, which is expected here.
  */
 export async function videoInfo(url: string) {
-  const { stderr } = await run(ffmpegPath, ['-hide_banner', '-i', url]).catch((error: { stderr?: string }) => ({ stderr: error.stderr ?? '' }))
+  // A missing binary has no stderr, only its own message: kept for the error below.
+  const { stderr } = await run(ffmpegPath, ['-hide_banner', '-i', url]).catch((error: { stderr?: string; message: string }) => ({
+    stderr: error.stderr || error.message,
+  }))
   const [, hours, minutes, seconds] = stderr.match(/Duration: (\d+):(\d+):([\d.]+)/) ?? []
   const [, width, height] = stderr.match(/Video: .*?, (\d+)x(\d+)/) ?? []
   const [, fps] = stderr.match(/Video: .*?, ([\d.]+) fps/) ?? []
-  if (!seconds || !width) throw new Error(`Could not read the video ${url}`)
+  if (!seconds || !width) throw new Error(`Could not read the video ${url}: ${stderr.trim()}`)
 
   return { seconds: Number(hours) * 3600 + Number(minutes) * 60 + Number(seconds), width: Number(width), height: Number(height), fps: Number(fps) }
 }
