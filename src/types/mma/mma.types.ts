@@ -48,7 +48,7 @@ export interface StillGenerationResult {
 /** An Animate style, each with its own price. Director is the only one for now. Same as the frontend's. */
 export type AnimateLane = 'director'
 
-export type AnimateResolution = '720p' | '1080p'
+export type AnimateResolution = '480p' | '720p' | '1080p'
 
 /** A video or a sound from Animate's upload row, with its length once fitted in the studio. */
 export interface TimedUpload {

@@ -10,6 +10,7 @@ export const ANIMATE_LANE_PRICES: Record<
   Record<AnimateResolution, { perSecond: number; discounts: Record<number, number> }>
 > = {
   director: {
+    '480p': { perSecond: 0.5, discounts: { 10: 0.1, 30: 0.2 } },
     '720p': { perSecond: 1, discounts: { 10: 0.1, 30: 0.2 } },
     '1080p': { perSecond: 2, discounts: { 10: 0.1, 30: 0.1 } },
   },
@@ -272,6 +273,8 @@ export const GEMINI_TEXT_PRICES: Record<string, { input: number; output: number 
  */
 export const SEEDANCE_PRICES: Record<string, Record<AnimateResolution, { withoutVideo: number; withVideo: number }>> = {
   'dreamina-seedance-2-5-260628': {
+    // Not on the pricing page checked: counted at 720p's rate until it is.
+    '480p': { withoutVideo: 10.7, withVideo: 6.4 },
     '720p': { withoutVideo: 10.7, withVideo: 6.4 },
     '1080p': { withoutVideo: 11.7, withVideo: 7.0 },
   },

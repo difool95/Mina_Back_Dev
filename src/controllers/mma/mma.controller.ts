@@ -66,7 +66,7 @@ const animateBody = z.object({
   lane: z.enum(['director']),
   brief: z.string(),
   isSoundOn: z.boolean(),
-  resolution: z.enum(['720p', '1080p']),
+  resolution: z.enum(['480p', '720p', '1080p']),
   // Whole seconds within the studio's range: the price is worked out from it here, never taken from the browser.
   durationSeconds: z.int().min(ANIMATE_DURATION_RANGE.min).max(ANIMATE_DURATION_RANGE.max),
   images: z.array(assetUrl),
