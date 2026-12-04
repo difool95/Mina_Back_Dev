@@ -106,6 +106,7 @@ export async function runAssetRegistration(passId: string, items: RegistrationIt
           // Only for step 8: a twin Ark refuses is no blocker, the render just cannot heal its sound.
           muted_video_url: mutedUrl,
           muted_video_uri: muted?.library_asset_id ?? null,
+          muted_error: muted?.error ?? null,
           cached: video.cached,
           error: video.error,
           portraits,
