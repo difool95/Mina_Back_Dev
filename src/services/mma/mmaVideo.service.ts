@@ -52,14 +52,19 @@ export async function readVideo(url: string) {
 }
 
 /**
- * A video's length, frame and frame rate, read by ffmpeg from its URL's header (the file is not downloaded). With no
- * output named, ffmpeg prints what it read and exits with an error, which is expected here.
+ * A video's length, frame and frame rate, read by ffmpeg from a copy downloaded first, as every other ffmpeg
+ * run here: ffmpeg fetching the URL itself fails on the server without a word. With no output named, ffmpeg
+ * prints what it read and exits with an error, which is expected here.
  */
 export async function videoInfo(url: string) {
+  const bytes = await readVideo(url)
+  const folder = await mkdtemp(join(tmpdir(), 'mina-ffmpeg-'))
+  const file = join(folder, 'video.mp4')
+  await writeFile(file, bytes)
   // A missing binary has no stderr, only its own message: kept for the error below.
-  const { stderr } = await run(ffmpegPath, ['-hide_banner', '-i', url]).catch((error: { stderr?: string; message: string }) => ({
-    stderr: error.stderr || error.message,
-  }))
+  const { stderr } = await run(ffmpegPath, ['-hide_banner', '-i', file])
+    .catch((error: { stderr?: string; message: string }) => ({ stderr: error.stderr || error.message }))
+    .finally(() => rm(folder, { recursive: true, force: true }))
   const [, hours, minutes, seconds] = stderr.match(/Duration: (\d+):(\d+):([\d.]+)/) ?? []
   const [, width, height] = stderr.match(/Video: .*?, (\d+)x(\d+)/) ?? []
   const [, fps] = stderr.match(/Video: .*?, ([\d.]+) fps/) ?? []
